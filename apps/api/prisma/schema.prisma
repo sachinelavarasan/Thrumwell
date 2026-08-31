@@ -1,0 +1,193 @@
+// NutriSnap database schema
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Auth ───────────────────────────
+
+model User {
+  id              String    @id @default(cuid())
+  username        String    @unique
+  email           String    @unique
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  profile                Profile?
+  goal                   Goal?
+  meals                  Meal[]
+  workouts               Workout[]
+  bodyweight             BodyweightEntry[]
+  refreshTokens          RefreshToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens    PasswordResetToken[]
+}
+
+model EmailVerificationToken {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  familyId   String
+  device     String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+// ────────────────────── Profile & Goals ─────────────────────
+
+enum Sex {
+  male
+  female
+}
+
+enum ActivityLevel {
+  sedentary
+  light
+  moderate
+  active
+  very_active
+}
+
+enum GoalType {
+  cut
+  maintain
+  bulk
+}
+
+model Profile {
+  userId        String        @id
+  sex           Sex
+  birthYear     Int
+  heightCm      Float
+  activityLevel ActivityLevel
+  units         String        @default("kg")
+  updatedAt     DateTime      @updatedAt
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Goal {
+  userId         String    @id
+  goalType       GoalType
+  calorieTarget  Int
+  proteinTargetG Int
+  carbsTargetG   Int
+  fatTargetG     Int
+  startWeightKg  Float?
+  targetWeightKg Float?
+  programStart   DateTime?
+  programEnd     DateTime?
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ────────────────────────── Meals ───────────────────────────
+
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+}
+
+enum MealSource {
+  gemini
+  manual
+  edited
+}
+
+model Meal {
+  id            String     @id @default(cuid())
+  userId        String
+  eatenAt       DateTime
+  mealType      MealType
+  photoPublicId String?
+  photoUrl      String?
+  items         Json // FoodItem[] — validated by @nutrisnap/shared zod schema
+  totalCalories Int
+  totalProteinG Int
+  totalCarbsG   Int
+  totalFatG     Int
+  source        MealSource
+  geminiRaw     Json?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, eatenAt])
+}
+
+// ───────────────────────── Workouts ─────────────────────────
+
+enum WorkoutType {
+  strength
+  cardio
+  other
+}
+
+model Workout {
+  id                String      @id @default(cuid())
+  userId            String
+  performedAt       DateTime
+  type              WorkoutType
+  exercises         Json? // [{ name, sets: [{ reps, weightKg }] }]
+  activity          String?
+  durationMin       Int?
+  distanceKm        Float?
+  estCaloriesBurned Int
+  notes             String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, performedAt])
+}
+
+// ──────────────────────── Bodyweight ────────────────────────
+
+model BodyweightEntry {
+  id         String   @id @default(cuid())
+  userId     String
+  measuredAt DateTime
+  weightKg   Float
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, measuredAt])
+}

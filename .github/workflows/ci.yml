@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: lint · typecheck · test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nutrisnap
+          POSTGRES_PASSWORD: nutrisnap
+          POSTGRES_DB: nutrisnap
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U nutrisnap"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://nutrisnap:nutrisnap@localhost:5433/nutrisnap?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret
+      JWT_ACCESS_TTL: "900"
+      JWT_REFRESH_TTL: "2592000"
+      EMAIL_VERIFICATION_TTL: "86400"
+      PASSWORD_RESET_TTL: "3600"
+      APP_PUBLIC_URL: http://localhost:3000
+      CORS_ORIGINS: http://localhost:8081
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      MAIL_FROM: "NutriSnap <no-reply@nutrisnap.app>"
+      GEMINI_API_KEY: ci-dummy
+      GEMINI_MODEL: gemini-2.5-pro
+      CLOUDINARY_CLOUD_NAME: ci-dummy
+      CLOUDINARY_API_KEY: ci-dummy
+      CLOUDINARY_API_SECRET: ci-dummy
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: apps/api
+        run: npx prisma generate
+
+      - name: Apply migrations
+        working-directory: apps/api
+        run: npx prisma migrate deploy
+
+      - run: npx turbo run lint typecheck test
+
+      - name: API e2e
+        working-directory: apps/api
+        run: npm run test:e2e
