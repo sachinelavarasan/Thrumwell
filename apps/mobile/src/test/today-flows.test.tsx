@@ -1,0 +1,174 @@
+import { describe, expect, it } from '@jest/globals';
+import { itemFromFood, seedFoodId, workouts, type MealType } from '@thrumwell/db';
+import { suggestPlan } from '@thrumwell/nutrition-core';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { Text } from 'react-native';
+
+import FoodTab from '@/app/(tabs)/food';
+import TodayScreen from '@/app/(tabs)/index';
+import AddFoodScreen from '@/app/food/add';
+import LogWeightScreen from '@/app/weight/log';
+import { eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
+
+import { createTestDatabase, createWrapper } from './render';
+
+const routes = {
+  '(tabs)/index': TodayScreen,
+  '(tabs)/food': FoodTab,
+  '(tabs)/profile': () => <Text>Profile screen</Text>,
+  'food/add': AddFoodScreen,
+  'weight/log': LogWeightScreen,
+};
+
+const DAY = 86_400_000;
+const birthYear = new Date().getFullYear() - 30;
+const body = { sex: 'male' as const, birthYear, heightCm: 180, activityLevel: 'moderate' as const };
+
+/** Onboarded a week ago at 80 kg with suggested targets. */
+function onboardedDb() {
+  const handle = createTestDatabase();
+  const plan = suggestPlan({ ...body, weightKg: 80, goalType: 'cut' });
+  handle.repositories.profile.completeOnboarding({
+    profile: { name: 'Ravi', ...body },
+    goal: { goalType: 'cut', startWeightKg: 80, targetWeightKg: 74, ...plan, targetsSource: 'suggested' },
+    weightKg: 80,
+    now: new Date(Date.now() - 7 * DAY),
+  });
+  return handle;
+}
+
+type Handle = ReturnType<typeof createTestDatabase>;
+
+function logSeed(handle: Handle, slug: string, quantity: number, unit: string, mealType: MealType, localDate = todayLocal()) {
+  const food = handle.repositories.foods.get(seedFoodId(slug))!;
+  const item = itemFromFood(food, quantity, unit);
+  handle.repositories.diary.addEntry({ localDate, eatenAt: eatenAtFor(localDate), mealType, source: 'manual', items: [item] });
+  return item;
+}
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+describe('Today dashboard', () => {
+  it('greets by name and shows an honest empty day', async () => {
+    const handle = onboardedDb();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    expect(await screen.findByText(/, Ravi$/)).toBeTruthy();
+    const target = handle.repositories.profile.getGoal()!.calorieTarget;
+    expect(await screen.findByLabelText(`${fmt(target)} kilocalories left`)).toBeTruthy();
+    expect(screen.getAllByText('Nothing logged')).toHaveLength(4);
+    expect(screen.getByLabelText('Steps: —')).toBeTruthy();
+    expect(screen.getByText(/No workouts logged/)).toBeTruthy();
+    expect(await screen.findByLabelText('Latest weight 80 kg')).toBeTruthy();
+    expect(screen.getByText('Log another weigh-in to see your trend.')).toBeTruthy();
+  });
+
+  it('keeps exercise out of the remaining calories', async () => {
+    const handle = onboardedDb();
+    const a = logSeed(handle, 'dosa-masala', 2, 'piece', 'breakfast');
+    const b = logSeed(handle, 'chicken-biryani', 1, 'plate', 'lunch');
+    handle.db
+      .insert(workouts)
+      .values({ id: 'w1', localDate: todayLocal(), startedAt: Date.now(), type: 'cardio', durationMin: 40, estCalories: 320 })
+      .run();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    const eaten = a.calories + b.calories;
+    const target = handle.repositories.profile.getGoal()!.calorieTarget;
+    expect(await screen.findByLabelText(`${fmt(target - eaten)} kilocalories left`)).toBeTruthy();
+    expect(screen.getByLabelText(`Food: ${fmt(eaten)}`)).toBeTruthy();
+    expect(screen.getByLabelText('Exercise: 320, estimate')).toBeTruthy();
+    expect(screen.getByLabelText(`Net: ${fmt(eaten - 320)}, food − exercise`)).toBeTruthy();
+    expect(screen.getByLabelText('Workout min: 40')).toBeTruthy();
+    expect(screen.getByText('Masala dosa')).toBeTruthy();
+    expect(screen.getByText(/exercise isn.t added back/)).toBeTruthy();
+  });
+
+  it('says when the day is over target', async () => {
+    const handle = onboardedDb();
+    const target = handle.repositories.profile.getGoal()!.calorieTarget;
+    const item = logSeed(handle, 'chicken-biryani', 6, 'plate', 'dinner');
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    expect(await screen.findByLabelText(`${fmt(item.calories - target)} kilocalories over target`)).toBeTruthy();
+    expect(screen.getByText('kcal over')).toBeTruthy();
+  });
+
+  it('quick actions are all enabled; Add food opens search', async () => {
+    const { Wrapper } = createWrapper(onboardedDb());
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    expect((await screen.findByRole('button', { name: 'Scan food' })).props.accessibilityState).toMatchObject({
+      disabled: false,
+    });
+    expect(screen.getByRole('button', { name: 'Log workout' }).props.accessibilityState).toMatchObject({ disabled: false });
+    fireEvent.press(screen.getByRole('button', { name: 'Add food' }));
+    expect(await screen.findByLabelText('Search foods')).toBeTruthy();
+  });
+
+  it('opens the diary on the selected day', async () => {
+    const handle = onboardedDb();
+    logSeed(handle, 'idli', 2, 'piece', 'breakfast', shiftDate(todayLocal(), -1));
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Previous day' }));
+    expect(await screen.findByText('Idli')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Open diary' }));
+
+    expect(await screen.findByText('2 pieces · 80 g')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy breakfast to today' })).toBeTruthy();
+  });
+});
+
+describe('logging weight', () => {
+  it('logs a weigh-in, shows the trend and re-suggests targets', async () => {
+    const handle = onboardedDb();
+    const before = handle.repositories.profile.getGoal()!.calorieTarget;
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    fireEvent.press((await screen.findAllByRole('button', { name: 'Log weight' }))[0]!);
+    const input = await screen.findByLabelText('Weight');
+    expect(input.props.value).toBe('80');
+    expect(screen.getByText('Your suggested targets will update to match your new weight.')).toBeTruthy();
+    fireEvent.changeText(input, '78');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByLabelText('Latest weight 78 kg')).toBeTruthy();
+    expect(await screen.findByText('Down 2 kg over 7 days')).toBeTruthy();
+
+    const after = handle.repositories.profile.getGoal()!.calorieTarget;
+    expect(after).toBe(suggestPlan({ ...body, weightKg: 78, goalType: 'cut' }).calorieTarget);
+    expect(after).toBeLessThan(before);
+    expect(await screen.findByLabelText(`${fmt(after)} kilocalories left`)).toBeTruthy();
+  });
+
+  it('works in pounds and stores kilograms', async () => {
+    const handle = onboardedDb();
+    handle.repositories.settings.set('weightUnit', 'lb');
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/weight/log', wrapper: Wrapper });
+
+    const input = await screen.findByLabelText('Weight');
+    expect(input.props.value).toBe('176.4');
+    fireEvent.changeText(input, '170');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(handle.repositories.body.latest()!.weightKg).toBe(77.1));
+  });
+
+  it('rejects impossible weights', async () => {
+    const handle = onboardedDb();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/weight/log', wrapper: Wrapper });
+
+    fireEvent.changeText(await screen.findByLabelText('Weight'), '5');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Weight must be between 20 and 400 kg')).toBeTruthy();
+    expect(handle.repositories.body.recent()).toHaveLength(1);
+  });
+});

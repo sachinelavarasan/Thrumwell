@@ -29,12 +29,6 @@ apps/mobile/*.mobileprovision
 apps/mobile/web-build/
 expo-env.d.ts
 
-# nest
-apps/api/dist/
-
-# prisma
-apps/api/prisma/*.db
-
 # logs
 *.log
 npm-debug.log*
@@ -43,3 +37,8 @@ npm-debug.log*
 .DS_Store
 .idea/
 *.swp
+.claude
+
+# notes, specs and agent docs stay local; only READMEs are shared
+*.md
+!README.md

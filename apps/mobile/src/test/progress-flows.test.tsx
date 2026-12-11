@@ -1,0 +1,258 @@
+import { describe, expect, it } from '@jest/globals';
+import { bodyweightEntries, itemFromFood, seedExerciseId, seedFoodId, weekStartOf } from '@thrumwell/db';
+import { bmi, suggestPlan, weightTrend } from '@thrumwell/nutrition-core';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+
+import ProgressScreen from '@/app/(tabs)/progress';
+import MeasurementsScreen from '@/app/measurements/index';
+import LogMeasurementsScreen from '@/app/measurements/log';
+import DailyReportScreen from '@/app/reports/day';
+import MonthlyReportScreen from '@/app/reports/month';
+import WeeklyReportScreen from '@/app/reports/week';
+import WeightHistoryScreen from '@/app/weight/history';
+import LogWeightScreen from '@/app/weight/log';
+import WorkoutDetailScreen from '@/app/workout/[workoutId]';
+import { eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
+import { weekLabel } from '@/features/progress/format';
+
+import { createTestDatabase, createWrapper } from './render';
+
+const routes = {
+  '(tabs)/progress': ProgressScreen,
+  'weight/history': WeightHistoryScreen,
+  'weight/log': LogWeightScreen,
+  'measurements/index': MeasurementsScreen,
+  'measurements/log': LogMeasurementsScreen,
+  'reports/day': DailyReportScreen,
+  'reports/week': WeeklyReportScreen,
+  'reports/month': MonthlyReportScreen,
+  'workout/[workoutId]': WorkoutDetailScreen,
+};
+
+const today = todayLocal();
+const body = {
+  sex: 'male' as const,
+  birthYear: new Date().getFullYear() - 30,
+  heightCm: 180,
+  activityLevel: 'moderate' as const,
+};
+
+function onboardedDb() {
+  const handle = createTestDatabase();
+  const plan = suggestPlan({ ...body, weightKg: 80, goalType: 'cut' });
+  handle.repositories.profile.completeOnboarding({
+    profile: { name: 'Ravi', ...body },
+    goal: { goalType: 'cut', startWeightKg: 80, targetWeightKg: 74, ...plan, targetsSource: 'custom' },
+    weightKg: 80,
+    now: new Date(eatenAtFor(shiftDate(today, -60))),
+  });
+  return handle;
+}
+type Handle = ReturnType<typeof onboardedDb>;
+
+const weigh = (h: Handle, daysAgo: number, kg: number) =>
+  h.repositories.body.logWeight({ weightKg: kg, measuredAt: eatenAtFor(shiftDate(today, -daysAgo)) });
+
+function eat(h: Handle, localDate: string, slug = 'idli', qty = 3) {
+  const item = itemFromFood(h.repositories.foods.get(seedFoodId(slug))!, qty, 'piece');
+  h.repositories.diary.addEntry({
+    localDate,
+    eatenAt: eatenAtFor(localDate),
+    mealType: 'breakfast',
+    source: 'manual',
+    items: [item],
+  });
+  return item;
+}
+
+/** gifted-charts only draws after layout; give charts a width so they render. */
+function layoutCharts() {
+  for (const el of screen.queryAllByRole('image')) {
+    fireEvent(el, 'layout', { nativeEvent: { layout: { width: 320, height: 160, x: 0, y: 0 } } });
+  }
+}
+
+describe('Progress tab', () => {
+  it('shows the weight trend, BMI, goal progress, the week and links', async () => {
+    const h = onboardedDb();
+    [80, 79.4, 79.6, 78.8, 78.2, 78.4, 77.6].forEach((kg, i) => weigh(h, 42 - i * 7, kg));
+    eat(h, today);
+    const trend = weightTrend(h.repositories.body.between('0000-00-00', today));
+    const last = trend[trend.length - 1]!.trendKg;
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/progress', wrapper: Wrapper });
+
+    expect(await screen.findByLabelText(`Trend: ${last} kg`)).toBeTruthy();
+    expect(screen.getByLabelText(`Healthy range: BMI ${bmi(last, 180)}`)).toBeTruthy();
+    const progress = Math.round(((80 - last) / 6) * 100);
+    expect(screen.getByLabelText(`Goal ${progress}% complete`)).toBeTruthy();
+    expect(screen.getByLabelText('Days logged: 1/' + String(dayIndexInWeek() + 1))).toBeTruthy();
+    layoutCharts();
+    expect(screen.getByText(/Latest reading 77.6 kg/)).toBeTruthy();
+
+    fireEvent.press(screen.getByText('Weekly report'));
+    expect(await screen.findByText(weekLabel(weekStartOf(today)))).toBeTruthy();
+  });
+
+  it('is honest when empty', async () => {
+    const h = createTestDatabase();
+    const plan = suggestPlan({ ...body, weightKg: 80, goalType: 'maintain' });
+    h.repositories.profile.completeOnboarding({
+      profile: { name: 'Ravi', ...body },
+      goal: { goalType: 'maintain', startWeightKg: null, targetWeightKg: null, ...plan, targetsSource: 'suggested' },
+      weightKg: 80,
+    });
+    h.db.delete(bodyweightEntries).run();
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/progress', wrapper: Wrapper });
+    expect(await screen.findByText('No weigh-ins yet. Log one to start your trend.')).toBeTruthy();
+    expect(screen.getByText(/Track waist, hip/)).toBeTruthy();
+    layoutCharts();
+  });
+});
+
+function dayIndexInWeek() {
+  const start = weekStartOf(today);
+  let n = 0;
+  while (shiftDate(start, n) < today) n++;
+  return n;
+}
+
+describe('weight history', () => {
+  it('lists weigh-ins, edits one and deletes another', async () => {
+    const h = onboardedDb();
+    weigh(h, 20, 79);
+    const { id } = weigh(h, 2, 78);
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/weight/history', wrapper: Wrapper });
+
+    layoutCharts();
+    fireEvent.press(await screen.findByText('78 kg'));
+    const field = await screen.findByLabelText('Weight');
+    expect(field.props.value).toBe('78');
+    fireEvent.changeText(field, '77.5');
+    fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('77.5 kg')).toBeTruthy();
+    expect(h.repositories.body.get(id)!.weightKg).toBe(77.5);
+
+    fireEvent.press(screen.getByText('79 kg'));
+    fireEvent.press(await screen.findByRole('button', { name: 'Delete weigh-in' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByText('79 kg')).toBeNull());
+  });
+
+  it('filters by range', async () => {
+    const h = onboardedDb();
+    weigh(h, 200, 82);
+    weigh(h, 3, 78);
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/weight/history', wrapper: Wrapper });
+    expect(await screen.findByText('78 kg')).toBeTruthy();
+    expect(screen.queryByText('82 kg')).toBeNull(); // default 3 months
+    fireEvent.press(screen.getByRole('radio', { name: 'All' }));
+    expect(await screen.findByText('82 kg')).toBeTruthy();
+  });
+});
+
+describe('measurements', () => {
+  it('logs in inches, stores cm and shows change', async () => {
+    const h = onboardedDb();
+    h.repositories.settings.set('heightUnit', 'in');
+    h.repositories.body.saveMeasurement({ waistCm: 91.44, measuredAt: eatenAtFor(shiftDate(today, -30)) });
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/measurements', wrapper: Wrapper });
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Log measurements' }));
+    fireEvent.changeText(await screen.findByLabelText('Waist'), '35');
+    fireEvent.changeText(screen.getByLabelText('Hip'), '2');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter 4–118 in')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Hip'), '');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByLabelText('Waist 35 in, −1 in')).toBeTruthy();
+    expect(h.repositories.body.latestMeasurement()!.waistCm).toBe(88.9);
+  });
+
+  it('requires at least one value', async () => {
+    const { Wrapper } = createWrapper(onboardedDb());
+    renderRouter(routes, { initialUrl: '/measurements/log', wrapper: Wrapper });
+    fireEvent.press(await screen.findByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter at least one measurement.')).toBeTruthy();
+  });
+});
+
+describe('reports', () => {
+  it('weekly: averages over logged days and moves between weeks', async () => {
+    const h = onboardedDb();
+    const a = eat(h, today);
+    const prevWeekDay = shiftDate(weekStartOf(today), -3);
+    eat(h, prevWeekDay, 'dosa-masala', 2);
+    weigh(h, 0, 78);
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/reports/week', wrapper: Wrapper });
+
+    expect(await screen.findByLabelText(`Avg kcal / day: ${a.calories.toLocaleString('en-US')}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Days logged: 1/${dayIndexInWeek() + 1}`)).toBeTruthy();
+    expect(screen.getByText(/this week \(1 weigh-in\)/)).toBeTruthy();
+    layoutCharts();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Previous day' }));
+    expect(await screen.findByText(weekLabel(shiftDate(weekStartOf(today), -7)))).toBeTruthy();
+    expect(await screen.findByLabelText('Days logged: 1/7')).toBeTruthy();
+    expect(screen.getByText('No weigh-ins this week.')).toBeTruthy();
+  });
+
+  it('weekly: honours a Sunday week start', async () => {
+    const h = onboardedDb();
+    h.repositories.settings.set('weekStartsOn', 0);
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/reports/week', wrapper: Wrapper });
+    expect(await screen.findByText(weekLabel(weekStartOf(today, 0)))).toBeTruthy();
+  });
+
+  it('daily: eaten, estimated burn and net', async () => {
+    const h = onboardedDb();
+    const a = eat(h, today);
+    h.repositories.workouts.createCardio({
+      startedAt: eatenAtFor(today),
+      exerciseId: seedExerciseId('walking'),
+      intensity: 'moderate',
+      durationMin: 30,
+      bodyweightKg: 80,
+    });
+    const burned = h.repositories.activity.day(today).burnedKcal;
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/reports/day', wrapper: Wrapper });
+
+    expect(await screen.findByLabelText(`Eaten: ${a.calories}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Burned (est.): ${burned}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Net: ${a.calories - burned}`)).toBeTruthy();
+    expect(screen.getByText('1 of 4 meals logged.')).toBeTruthy();
+    expect(screen.getByText('Walking')).toBeTruthy();
+  });
+
+  it('monthly: records, weight and goal completion', async () => {
+    const h = onboardedDb();
+    const start = today.slice(0, 8) + '01';
+    const bench = (date: string, kg: number) =>
+      h.repositories.workouts.createStrength({
+        startedAt: eatenAtFor(date),
+        bodyweightKg: 80,
+        exercises: [{ exerciseId: seedExerciseId('bench_press'), sets: [{ reps: 5, weightKg: kg }] }],
+      });
+    bench(shiftDate(start, -10), 60);
+    const prId = bench(today, 70);
+    weigh(h, 0, 77);
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/reports/month', wrapper: Wrapper });
+
+    expect(await screen.findByText('Bench press (barbell)')).toBeTruthy();
+    expect(screen.getByLabelText('Personal record: Heaviest')).toBeTruthy();
+    expect(screen.getByText(/Goal \d+% complete: 80 kg → 74 kg/)).toBeTruthy();
+    layoutCharts();
+    fireEvent.press(screen.getByText('Bench press (barbell)'));
+    expect(await screen.findByText('5 reps × 70 kg')).toBeTruthy();
+    expect(prId).toBeTruthy();
+  });
+});

@@ -1,5 +1,5 @@
 {
-  "name": "@nutrisnap/nutrition-core",
+  "name": "@thrumwell/nutrition-core",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -21,7 +21,7 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@nutrisnap/tsconfig": "*",
+    "@thrumwell/tsconfig": "*",
     "typescript": "^6.0.2",
     "vitest": "^4.1.2"
   }

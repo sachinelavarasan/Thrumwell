@@ -34,4 +34,5 @@ export interface NutritionTargets {
   proteinTargetG: number;
   carbsTargetG: number;
   fatTargetG: number;
+  fiberTargetG: number;
 }

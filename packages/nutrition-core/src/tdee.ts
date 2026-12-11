@@ -48,6 +48,13 @@ export const GOAL_PROTEIN_G_PER_KG: Record<GoalType, number> = {
 /** Fat target in grams per kg of bodyweight (floor for hormonal health). */
 const FAT_G_PER_KG = 0.8;
 
+/** Adequate fiber intake: 14 g per 1000 kcal (US Dietary Guidelines / IOM). */
+export const FIBER_G_PER_1000_KCAL = 14;
+
+export function fiberTargetFor(calorieTarget: number): number {
+  return Math.max(0, Math.round((calorieTarget / 1000) * FIBER_G_PER_1000_KCAL));
+}
+
 export interface SuggestTargetsInput {
   tdeeKcal: number;
   weightKg: number;
@@ -57,7 +64,7 @@ export interface SuggestTargetsInput {
 /**
  * Derive daily calorie + macro targets from TDEE and goal.
  * Protein and fat are set per bodyweight; carbs fill the remaining calories
- * (never below zero). Values are rounded to whole numbers.
+ * (never below zero); fiber scales with calories (14 g / 1000 kcal). Values are rounded to whole numbers.
  */
 export function suggestTargets({ tdeeKcal, weightKg, goalType }: SuggestTargetsInput): NutritionTargets {
   const calorieTarget = Math.round(tdeeKcal + GOAL_CALORIE_DELTA[goalType]);
@@ -66,5 +73,6 @@ export function suggestTargets({ tdeeKcal, weightKg, goalType }: SuggestTargetsI
   const kcalFromProtein = proteinTargetG * 4;
   const kcalFromFat = fatTargetG * 9;
   const carbsTargetG = Math.max(0, Math.round((calorieTarget - kcalFromProtein - kcalFromFat) / 4));
-  return { calorieTarget, proteinTargetG, carbsTargetG, fatTargetG };
+  const fiberTargetG = fiberTargetFor(calorieTarget);
+  return { calorieTarget, proteinTargetG, carbsTargetG, fatTargetG, fiberTargetG };
 }

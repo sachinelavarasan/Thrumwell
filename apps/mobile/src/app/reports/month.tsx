@@ -1,0 +1,189 @@
+import type { BodyweightEntry, Goal, WeightUnit } from '@thrumwell/db';
+import {
+  goalProgress,
+  summarizePeriod,
+  weightFromKg,
+  weightTrend,
+  type DayData,
+  type PersonalRecord,
+} from '@thrumwell/nutrition-core';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+
+import { BarChart, LineChart } from '@/components/charts/charts';
+import { ScreenContainer, StackHeader } from '@/components/layout/screen';
+import { AppText, DateSelector, ErrorState, ListRow, LoadingState, ProgressBar, Surface } from '@/components/ui';
+import { todayLocal } from '@/features/food/format';
+import { useGoal } from '@/features/profile/queries';
+import { ActivityStats, Card, MacroSplit, NutritionAverages, Stats, targetsOf } from '@/features/progress/components';
+import { formatBodyWeight, formatChange, percent, shortDate } from '@/features/progress/format';
+import { useRecordsBetween, useReportDays, useWeighIns } from '@/features/progress/queries';
+import { useSettings } from '@/features/settings/use-settings';
+import { RecordBadges } from '@/features/workouts/components';
+import { monthLabel, monthOf, monthRange, shiftMonth } from '@/features/workouts/format';
+
+const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v);
+
+/** Monthly report (plan §12). */
+export default function MonthlyReportScreen() {
+  const params = useLocalSearchParams<{ month?: string }>();
+  const today = todayLocal();
+  const current = monthOf(today);
+  const [month, setMonth] = useState(isMonth(params.month) && params.month <= current ? params.month : current);
+  const { from, to } = monthRange(month);
+
+  const days = useReportDays(from, to);
+  const weighIns = useWeighIns('', to);
+  const records = useRecordsBetween(from, to);
+  const goal = useGoal();
+  const settings = useSettings();
+  const ready = days.data && weighIns.data && records.data && goal.data !== undefined && settings.data;
+
+  return (
+    <ScreenContainer>
+      <StackHeader title="Monthly report" />
+      <DateSelector
+        label={monthLabel(month)}
+        onPrevious={() => setMonth((m) => shiftMonth(m, -1))}
+        onNext={() => setMonth((m) => shiftMonth(m, 1))}
+        canGoNext={month < current}
+      />
+      {days.isError || weighIns.isError || records.isError ? (
+        <ErrorState title="Couldn't build this report" />
+      ) : !ready ? (
+        <LoadingState />
+      ) : (
+        <MonthBody
+          from={from}
+          to={to}
+          today={today}
+          days={days.data!}
+          weighIns={weighIns.data!}
+          records={records.data!}
+          goal={goal.data ?? null}
+          unit={settings.data!.weightUnit}
+        />
+      )}
+    </ScreenContainer>
+  );
+}
+
+function MonthBody({
+  from,
+  to,
+  today,
+  days,
+  weighIns,
+  records,
+  goal,
+  unit,
+}: {
+  from: string;
+  to: string;
+  today: string;
+  days: DayData[];
+  weighIns: BodyweightEntry[];
+  records: { workoutId: string; localDate: string; exerciseName: string; records: PersonalRecord[] }[];
+  goal: Goal | null;
+  unit: WeightUnit;
+}) {
+  const targets = targetsOf(goal);
+  const s = summarizePeriod({ from, to, today, days, targets, weighIns });
+  const trend = weightTrend(weighIns);
+  const inMonth = trend.map((t, i) => ({ ...t, localDate: weighIns[i]!.localDate })).filter((t) => t.localDate >= from);
+  const endKg = trend.length ? trend[trend.length - 1]!.trendKg : null;
+  const progress = goalProgress({
+    startKg: goal?.startWeightKg ?? null,
+    currentKg: endKg,
+    targetKg: goal?.targetWeightKg ?? null,
+  });
+  const shown = days.filter((d) => d.localDate <= today);
+
+  return (
+    <>
+      <Stats
+        items={[
+          {
+            label: 'Avg kcal / day',
+            value: s.average ? s.average.calories.toLocaleString('en-US') : '—',
+            icon: 'fire',
+            color: 'calories',
+          },
+          { label: 'Days logged', value: percent(s.loggingConsistency), icon: 'calendar-check', color: 'accent' },
+          { label: 'On target', value: `${s.daysOnTarget} days`, icon: 'target', color: 'positive' },
+        ]}
+      />
+
+      <Card title="Daily calories">
+        <BarChart
+          data={days.map((d) => ({ label: String(Number(d.localDate.slice(8))), value: d.localDate <= today ? d.calories : 0 }))}
+          color="calories"
+          target={targets?.calories}
+          accessibilityLabel={`Calories by day for ${shown.length} days. Average ${s.average?.calories ?? 0} on logged days. Target ${targets?.calories ?? 'not set'}.`}
+        />
+        <AppText variant="caption">
+          Logged {s.daysLogged} of {s.daysElapsed} days; {s.daysOnTarget} within 10% of target.
+        </AppText>
+      </Card>
+
+      {s.average ? (
+        <Card title="Average per logged day">
+          <NutritionAverages average={s.average} targets={targets} />
+          <MacroSplit split={s.macroSplit} />
+        </Card>
+      ) : null}
+
+      <Card title="Weight">
+        {inMonth.length ? (
+          <>
+            <AppText variant="body">
+              Trend {formatChange(s.weight?.changeKg ?? 0, unit)} this month · now{' '}
+              {formatBodyWeight(inMonth[inMonth.length - 1]!.trendKg, unit)}
+            </AppText>
+            <LineChart
+              data={inMonth.map((t) => ({ label: shortDate(t.localDate), value: weightFromKg(t.trendKg, unit) }))}
+              accessibilityLabel={`Weight trend over ${inMonth.length} weigh-ins this month, change ${formatChange(s.weight?.changeKg ?? 0, unit)}`}
+            />
+          </>
+        ) : (
+          <AppText variant="bodySecondary">No weigh-ins this month.</AppText>
+        )}
+        {progress != null && goal?.targetWeightKg != null ? (
+          <>
+            <ProgressBar value={progress} target={1} color="accent" accessibilityLabel={`Goal ${percent(progress)} complete`} />
+            <AppText variant="caption">
+              Goal {percent(progress)} complete: {formatBodyWeight(goal.startWeightKg!, unit)} →{' '}
+              {formatBodyWeight(goal.targetWeightKg, unit)}
+            </AppText>
+          </>
+        ) : null}
+      </Card>
+
+      <Card title="Workouts">
+        <ActivityStats summary={s} />
+        <AppText variant="caption">
+          Active on {s.workoutDays} of {s.daysElapsed} days ({percent(s.workoutConsistency)}).
+        </AppText>
+      </Card>
+
+      <Card title="Personal records">
+        {records.length ? (
+          <Surface padded={false}>
+            {records.map((r, i) => (
+              <ListRow
+                key={`${r.workoutId}-${r.exerciseName}`}
+                title={r.exerciseName}
+                subtitle={shortDate(r.localDate)}
+                trailing={<RecordBadges records={r.records.slice(0, 1)} />}
+                onPress={() => router.push({ pathname: '/workout/[workoutId]', params: { workoutId: r.workoutId } })}
+                last={i === records.length - 1}
+              />
+            ))}
+          </Surface>
+        ) : (
+          <AppText variant="bodySecondary">No new records this month.</AppText>
+        )}
+      </Card>
+    </>
+  );
+}

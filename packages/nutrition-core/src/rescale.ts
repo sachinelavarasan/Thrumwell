@@ -23,6 +23,24 @@ export function rescaleItem(item: FoodItem, newGrams: number): FoodItem {
   };
 }
 
+/**
+ * Scale every numeric field of a food item by `factor` (portion + all macros).
+ * Used to log a fraction — or a multiple — of a saved multi-serving favorite,
+ * where `rescaleItem`'s divide-by-`portionGrams` path would misbehave at 0 g.
+ */
+export function scaleItem(item: FoodItem, factor: number): FoodItem {
+  const f = factor < 0 ? 0 : factor;
+  return {
+    ...item,
+    portionGrams: round1(item.portionGrams * f),
+    calories: Math.round(item.calories * f),
+    proteinG: round1(item.proteinG * f),
+    carbsG: round1(item.carbsG * f),
+    fatG: round1(item.fatG * f),
+    fiberG: round1(item.fiberG * f),
+  };
+}
+
 /** Sum a list of items into meal-level macro totals. */
 export function sumMacros(items: readonly Macros[]): Macros {
   return items.reduce<Macros>(

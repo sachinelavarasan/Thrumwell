@@ -1,5 +1,5 @@
 {
-  "name": "@nutrisnap/shared",
+  "name": "@thrumwell/shared",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -23,7 +23,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@nutrisnap/tsconfig": "*",
+    "@thrumwell/tsconfig": "*",
     "typescript": "^6.0.2",
     "vitest": "^4.1.2"
   }

@@ -9,7 +9,7 @@
       "distribution": "internal",
       "channel": "development",
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://localhost:3000"
+        "EXPO_PUBLIC_AI_GATEWAY_URL": "http://localhost:3000"
       },
       "ios": {
         "simulator": false
@@ -19,7 +19,7 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api-staging.nutrisnap.app"
+        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://api-staging.thrumwell.app"
       }
     },
     "production": {
@@ -27,7 +27,7 @@
       "channel": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.nutrisnap.app"
+        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://api.thrumwell.app"
       }
     }
   },

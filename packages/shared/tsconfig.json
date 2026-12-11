@@ -1,5 +1,5 @@
 {
-  "extends": "@nutrisnap/tsconfig/base.json",
+  "extends": "@thrumwell/tsconfig/base.json",
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
