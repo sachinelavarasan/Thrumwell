@@ -19,7 +19,7 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://api-staging.thrumwell.app"
+        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://api-thrumwell.vercel.app"
       }
     },
     "production": {
@@ -27,7 +27,7 @@
       "channel": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://api.thrumwell.app"
+        "EXPO_PUBLIC_AI_GATEWAY_URL": "https://api-thrumwell.vercel.app"
       }
     }
   },
