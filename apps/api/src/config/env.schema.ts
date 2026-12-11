@@ -15,7 +15,7 @@ export const envSchema = z
 
     /** Google AI Studio key. Lives only on the server, never in the app. */
     GEMINI_API_KEY: z.string().default(''),
-    GEMINI_MODEL: z.string().min(1).default('gemini-2.5-pro'),
+    GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
     /** Upper bound for one Gemini call, ms. */
     GEMINI_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(120_000).default(45_000),
 

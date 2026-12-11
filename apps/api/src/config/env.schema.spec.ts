@@ -3,7 +3,7 @@ import { validateEnv } from './env.schema.js';
 describe('validateEnv', () => {
   it('applies defaults for local development', () => {
     const env = validateEnv({});
-    expect(env).toMatchObject({ NODE_ENV: 'development', PORT: 3000, GEMINI_MODEL: 'gemini-2.5-pro' });
+    expect(env).toMatchObject({ NODE_ENV: 'development', PORT: 3000, GEMINI_MODEL: 'gemini-3.5-flash-lite' });
     expect(env.GATEWAY_TOKEN).toBeUndefined();
   });
 
