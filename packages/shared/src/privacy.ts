@@ -44,6 +44,14 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
       ],
     },
     {
+      title: 'Location and activity tracking (optional)',
+      paragraphs: [
+        'When you start a live walk or run, Thrumwell uses your precise location (GPS) to draw the route and measure distance and pace. Location is used only while a session you started is running, shown by a notification that stays up until you stop it. Thrumwell does not use location in the background otherwise.',
+        "Steps during a session come from the phone's step counter (physical activity permission).",
+        'Routes, distances and steps are saved only on your device. They are never sent to the AI gateway or any other server, and are not shared with anyone.',
+      ],
+    },
+    {
       title: 'Backups and exports',
       paragraphs: [
         'Backups and CSV exports are created only when you ask, and saved only where you choose. A backup can be protected with a password (AES-256-GCM encryption); the password is never stored. Restoring reads a file you pick and adds to, or replaces, the data on this phone.',
@@ -52,7 +60,7 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
     {
       title: 'Permissions',
       paragraphs: [
-        'Camera: to photograph meals and scan barcodes. Notifications: for the reminders you turn on, scheduled on the phone. Health Connect: as above. Photos you pick come through the system photo picker, so Thrumwell does not ask for access to your storage.',
+        'Camera: to photograph meals and scan barcodes. Location and physical activity: for live walk and run tracking, as above. Notifications: for the reminders you turn on and the live tracking notification, scheduled on the phone. Health Connect: as above. Photos you pick come through the system photo picker, so Thrumwell does not ask for access to your storage.',
       ],
     },
     {
