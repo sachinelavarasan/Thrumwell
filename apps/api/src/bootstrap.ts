@@ -1,6 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import helmet from 'helmet';
+import type { RequestHandler } from 'express';
+import * as helmetModule from 'helmet';
 import type { AppConfigService } from './config/app-config.service.js';
+
+// Vercel's builder resolves helmet's CommonJS types, where the default import is the
+// module object, not the function; unwrap it so both type resolutions compile.
+const helmet = ((helmetModule as { default?: unknown }).default ?? helmetModule) as () => RequestHandler;
 
 /** HTTP-level setup shared by main.ts and the e2e tests. */
 export function configureApp(app: NestExpressApplication, config: AppConfigService): void {
@@ -11,5 +16,5 @@ export function configureApp(app: NestExpressApplication, config: AppConfigServi
   app.set('trust proxy', 1);
   const origins = config.corsOrigins;
   if (origins.length) app.enableCors({ origin: origins });
-  app.setGlobalPrefix('api', { exclude: ['health', 'privacy'] });
+  app.setGlobalPrefix('api', { exclude: ['/', 'health', 'privacy'] });
 }

@@ -51,6 +51,7 @@ describe('AI gateway', () => {
   it('serves health and privacy without a token', async () => {
     await request(app.getHttpServer()).get('/health').expect(200).expect((r) => expect(r.body.status).toBe('ok'));
     await request(app.getHttpServer()).get('/privacy').expect(200).expect('Content-Type', /html/);
+    await request(app.getHttpServer()).get('/').expect(200).expect('Content-Type', /html/).expect(/Operational/);
   });
 
   it('requires the access token on AI routes', async () => {
