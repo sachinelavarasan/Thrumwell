@@ -22,4 +22,9 @@ async function bootstrap() {
   );
 }
 
-await bootstrap();
+// No top-level await: Vercel's runtime loads this module and takes over listen(),
+// so awaiting bootstrap here makes the module load wait on itself and every request hang.
+bootstrap().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});
