@@ -86,7 +86,9 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ]
@@ -94,6 +96,21 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "6031cb88-2811-4a0e-bf97-a2d59173d4ee"
+      }
+    },
+    "owner": "sachinelavarasan",
+    "updates": {
+      "url": "https://u.expo.dev/6031cb88-2811-4a0e-bf97-a2d59173d4ee",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
     }
   }
 }

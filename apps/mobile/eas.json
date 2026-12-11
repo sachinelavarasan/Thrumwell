@@ -1,34 +1,45 @@
 {
   "cli": {
-    "version": ">= 12.0.0",
+    "version": ">= 28.0.0",
     "appVersionSource": "remote"
   },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "environment": "development",
+      "android": {
+        "buildType": "apk"
+      },
       "channel": "development",
       "env": {
         "EXPO_PUBLIC_AI_GATEWAY_URL": "http://localhost:3000"
-      },
-      "ios": {
-        "simulator": false
       }
     },
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      },
       "channel": "preview",
       "env": {
         "EXPO_PUBLIC_AI_GATEWAY_URL": "https://api-thrumwell.vercel.app"
       }
     },
     "production": {
-      "distribution": "store",
-      "channel": "production",
+      "environment": "production",
       "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "channel": "production",
       "env": {
         "EXPO_PUBLIC_AI_GATEWAY_URL": "https://api-thrumwell.vercel.app"
-      }
+      },
+      "buildArtifactPaths": [
+        "android/app/build/outputs/mapping/release/mapping.txt"
+      ]
     }
   },
   "submit": {
