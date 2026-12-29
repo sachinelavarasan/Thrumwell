@@ -4,11 +4,15 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, ScreenHeader } from '@/components/layout/screen';
-import { AppText, DateSelector, ErrorState, IconButton, LoadingState } from '@/components/ui';
-import { DayTotals, MealCalorieTimeline, MealSection } from '@/features/food/components';
+import { AppText, ErrorState, IconButton, LoadingState, Reveal } from '@/components/ui';
+import { DayTotals, MealCard, ScanCard, WeekStrip } from '@/features/food/diary';
 import { dateLabel, MEAL_LABELS, shiftDate, todayLocal } from '@/features/food/format';
-import { useCopyMeal, useDay } from '@/features/food/queries';
+import { useCopyMeal, useDay, useDiaryWeek } from '@/features/food/queries';
+import { goalForDate, useDayGoal } from '@/features/goals/day-targets';
 import { useGoal } from '@/features/profile/queries';
+import { useSettings } from '@/features/settings/use-settings';
+import { nextMealToLog } from '@/features/today/suggestions';
+import { stripDates } from '@/features/today/week-strip';
 import { Space } from '@/theme/tokens';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -26,13 +30,24 @@ export default function FoodScreen() {
     if (requested) setDate(requested);
   }
   const day = useDay(date);
-  const goal = useGoal();
+  const goal = useDayGoal(date);
   const copy = useCopyMeal();
   const [notice, setNotice] = useState<string | null>(null);
 
-  const go = (days: number) => {
+  const settings = useSettings().data;
+  // The same seven days as Today's strip.
+  const dates = stripDates(date, today);
+  const week = useDiaryWeek(dates[0]!, dates[6]!);
+  const baseGoal = useGoal().data;
+  const weekDays = (week.data ?? []).map((d) => ({
+    ...d,
+    target: baseGoal ? goalForDate(baseGoal, settings, d.localDate).goal.calorieTarget : 0,
+  }));
+  const nextMeal = date === today && day.data ? nextMealToLog(day.data.meals, new Date().getHours()) : null;
+
+  const open = (next: string) => {
     setNotice(null);
-    setDate((d) => shiftDate(d, days));
+    setDate(next);
   };
 
   const addTo = (mealType: MealType) => router.push({ pathname: '/food/add', params: { meal: mealType, date } });
@@ -46,42 +61,75 @@ export default function FoodScreen() {
   return (
     <ScreenContainer>
       <ScreenHeader
+        subtitle={dateLabel(date, today)}
         title="Food"
         right={
-          <IconButton
-            icon="magnify"
-            label="Search foods"
-            filled
-            onPress={() => router.push({ pathname: '/food/add', params: { date } })}
-          />
+          <View style={styles.actions}>
+            <IconButton
+              icon="plus"
+              label="Create a custom food"
+              color="accent"
+              filled
+              onPress={() => router.push({ pathname: '/food/custom', params: { date } })}
+            />
+            <IconButton
+              icon="magnify"
+              label="Search foods"
+              color="accent"
+              filled
+              onPress={() => router.push({ pathname: '/food/add', params: { date } })}
+            />
+          </View>
         }
       />
-      <DateSelector label={dateLabel(date, today)} onPrevious={() => go(-1)} onNext={() => go(1)} canGoNext={date < today} />
+      {weekDays.length > 0 ? (
+        <Reveal>
+          <WeekStrip
+            days={weekDays}
+            selected={date}
+            today={today}
+            onSelect={open}
+            onPrevious={() => open(shiftDate(date, -1))}
+            onNext={() => open(shiftDate(date, 1))}
+          />
+        </Reveal>
+      ) : (
+        <View style={styles.weekPlaceholder} />
+      )}
       {day.isError ? (
         <ErrorState title="Couldn't load your diary" message="Your entries are safe on this device. Try again." />
       ) : !day.data ? (
         <LoadingState />
       ) : (
         <>
-          <DayTotals totals={day.data.totals} goal={goal.data} />
-          <MealCalorieTimeline meals={day.data.meals} />
+          <Reveal index={1}>
+            <DayTotals totals={day.data.totals} meals={day.data.meals} goal={goal.data} dayKind={goal.kind} />
+          </Reveal>
+          <Reveal index={2}>
+            <ScanCard
+              mealType={nextMeal}
+              onPress={() => router.push({ pathname: '/analyze', params: { date, ...(nextMeal ? { meal: nextMeal } : {}) } })}
+            />
+          </Reveal>
           {notice ? (
             <AppText variant="bodySecondary" color="positive" accessibilityLiveRegion="polite">
               {notice}
             </AppText>
           ) : null}
-          <View style={styles.meals}>
-            {day.data.meals.map((meal) => (
-              <MealSection
-                key={meal.mealType}
-                meal={meal}
-                onAdd={() => addTo(meal.mealType)}
-                onPressItem={(item) => router.push({ pathname: '/food/item/[itemId]', params: { itemId: item.id } })}
-                onCopyToToday={date < today ? () => copyToToday(meal.mealType) : undefined}
-                onSaveAsMeal={() => router.push({ pathname: '/food/save-meal', params: { meal: meal.mealType, date } })}
-              />
-            ))}
-          </View>
+          <Reveal index={3}>
+            <View style={styles.meals}>
+              {day.data.meals.map((meal) => (
+                <MealCard
+                  key={meal.mealType}
+                  meal={meal}
+                  onAdd={() => addTo(meal.mealType)}
+                  onPressItem={(item) => router.push({ pathname: '/food/item/[itemId]', params: { itemId: item.id } })}
+                  onCopyToToday={date < today ? () => copyToToday(meal.mealType) : undefined}
+                  onSaveAsMeal={() => router.push({ pathname: '/food/save-meal', params: { meal: meal.mealType, date } })}
+                />
+              ))}
+            </View>
+          </Reveal>
         </>
       )}
     </ScreenContainer>
@@ -89,5 +137,7 @@ export default function FoodScreen() {
 }
 
 const styles = StyleSheet.create({
-  meals: { gap: Space.xxxl },
+  meals: { gap: Space.md },
+  actions: { flexDirection: 'row', gap: Space.xs },
+  weekPlaceholder: { height: 64 },
 });

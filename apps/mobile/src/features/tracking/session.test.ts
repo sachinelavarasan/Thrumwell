@@ -24,9 +24,40 @@ import {
 
 const T0 = 1_700_000_000_000;
 /** ~111 m per 0.001° of latitude. */
-const fix = (i: number, opts: { acc?: number; dt?: number; lat?: number } = {}): LocationFix => ({
-  coords: { latitude: opts.lat ?? 13 + i * 0.001, longitude: 80, accuracy: opts.acc ?? 5 },
+const fix = (i: number, opts: { acc?: number; dt?: number; lat?: number; speed?: number } = {}): LocationFix => ({
+  coords: { latitude: opts.lat ?? 13 + i * 0.001, longitude: 80, accuracy: opts.acc ?? 5, speed: opts.speed ?? null },
   timestamp: T0 + (opts.dt ?? i * 60_000),
+});
+
+describe('route recording', () => {
+  it('keeps the accepted points, skipping drift, jumps and inaccurate fixes', () => {
+    let s = addFixes(newSession('p', 'run', T0), [fix(0), fix(1)]);
+    s = addFixes(s, [fix(1, { lat: 13.00102, dt: 90_000 }), fix(2, { acc: 80 }), fix(2, { lat: 14, dt: 120_000 })]);
+    s = addFixes(s, [fix(3)]);
+    expect(s.route).toEqual([[0, 1, 3].map((i) => ({ lat: 13 + i * 0.001, lon: 80, t: T0 + i * 60_000 }))]);
+  });
+
+  it('starts a new segment after a pause, so the gap isn’t drawn', () => {
+    let s = addFixes(newSession('p', 'walk', T0), [fix(0), fix(1)]);
+    s = pause(s, T0 + 70_000);
+    s = resume(s, T0 + 100_000);
+    s = addFixes(s, [fix(2), fix(3)]);
+    expect(s.route?.map((seg) => seg.length)).toEqual([2, 2]);
+    expect(s.distanceM).toBeCloseTo(2 * 111.2, -1);
+  });
+
+  it('never mutates the previous session’s route', () => {
+    const a = addFixes(newSession('p', 'walk', T0), [fix(0), fix(1)]);
+    const before = JSON.stringify(a.route);
+    addFixes(a, [fix(2)]);
+    expect(JSON.stringify(a.route)).toBe(before);
+  });
+
+  it('survives the session file', () => {
+    resetFileSystem();
+    writeSession(addFixes(newSession('p', 'walk', T0), [fix(0), fix(1)]));
+    expect(readSession()?.route).toHaveLength(1);
+  });
 });
 
 describe('GPS distance', () => {
@@ -53,6 +84,31 @@ describe('GPS distance', () => {
     expect(s.distanceM).toBe(0);
     s = addFixes(s, [fix(1, { dt: 120_000 })]);
     expect(s.distanceM).toBeCloseTo(111.2, 0);
+  });
+
+  it('does not turn GPS jitter into distance while standing or walking slowly', () => {
+    // 20 m accuracy, fixes every 4 s scattered 10–19 m around one spot: noise, not 15 km/h.
+    const offsets = [0, 0.00012, -0.00005, 0.00017, 0.00002, -0.00009, 0.00015, -0.00012];
+    const s = addFixes(
+      newSession('p', 'walk', T0),
+      offsets.map((o, i) => fix(0, { lat: 13 + o, acc: 20, dt: i * 4000 })),
+    );
+    expect(s.distanceM).toBe(0);
+  });
+
+  it('ignores movement the phone reports as standing still, unless far outside the accuracy', () => {
+    let s = addFixes(newSession('p', 'walk', T0), [fix(0, { acc: 8 })]);
+    s = addFixes(s, [fix(0, { lat: 13.00012, acc: 8, speed: 0.1, dt: 20_000 })]); // ~13 m, phone says still
+    expect(s.distanceM).toBe(0);
+    s = addFixes(s, [fix(0, { lat: 13.0003, acc: 8, speed: 0.1, dt: 40_000 })]); // ~33 m: real movement
+    expect(s.distanceM).toBeCloseTo(33.4, 0);
+  });
+
+  it('rejects jumps by activity: too fast for a walk can still be a run', () => {
+    // ~111 m in 20 s = 20 km/h.
+    const fast = [fix(0), fix(1, { dt: 20_000 })];
+    expect(addFixes(newSession('p', 'walk', T0), fast).distanceM).toBe(0);
+    expect(addFixes(newSession('p', 'run', T0), fast).distanceM).toBeCloseTo(111.2, 0);
   });
 
   it('remembers when GPS was last heard from, even while standing still', () => {

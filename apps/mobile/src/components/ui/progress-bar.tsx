@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, type ColorToken } from '@/theme/tokens';
 
 /**
- * Horizontal progress toward a target; the fill eases to its new value.
+ * Horizontal progress toward a target; the fill grows in, then eases to each new value.
  * Overshoot is clamped visually; the caller decides how to word "over target".
  */
 export function ProgressBar({
@@ -23,15 +24,16 @@ export function ProgressBar({
 }) {
   const { colors } = useTheme();
   const ratio = target > 0 ? Math.min(Math.max(value / target, 0), 1) : 0;
-  const [progress] = useState(() => new Animated.Value(ratio));
+  const reduced = useReducedMotion();
+  const [progress] = useState(() => new Animated.Value(reduced ? ratio : 0));
   useEffect(() => {
     Animated.timing(progress, {
       toValue: ratio,
-      duration: 450,
+      duration: reduced ? 0 : 450,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
-  }, [ratio, progress]);
+  }, [ratio, progress, reduced]);
   return (
     <View
       accessibilityRole="progressbar"

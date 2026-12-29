@@ -18,6 +18,7 @@ import {
   updateSession,
   type LiveSession,
   type TrackKind,
+  type TrackPoint,
 } from './session';
 import { fixListeners } from './task';
 
@@ -29,6 +30,8 @@ export interface FinishedSession {
   distanceM: number;
   /** Steps counted by the phone's step sensor while the app was open. */
   sensorSteps: number;
+  /** GPS route, one segment per stretch between pauses. */
+  route: TrackPoint[][];
 }
 
 export interface LiveTrackingValue {
@@ -197,6 +200,7 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
       movingMs: movingMs(s, endedAt),
       distanceM: s.distanceM,
       sensorSteps: s.steps + live,
+      route: s.route ?? [],
     };
   }, [recording]);
 

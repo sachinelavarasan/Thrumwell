@@ -9,5 +9,6 @@ export * from './repositories/index.js';
 export * from './seed/seed.js';
 export * from './backup.js';
 export * from './csv.js';
+export * from './route.js';
 export { FOOD_SEED_VERSION, SEED_CATEGORIES, SEED_FOODS } from './seed/foods.js';
 export { EXERCISE_SEED_VERSION, SEED_CARDIO, SEED_STRENGTH } from './seed/exercises.js';

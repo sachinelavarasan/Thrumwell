@@ -7,6 +7,8 @@ import { Text } from 'react-native';
 import FoodTab from '@/app/(tabs)/food';
 import TodayScreen from '@/app/(tabs)/index';
 import AddFoodScreen from '@/app/food/add';
+import TemplateScreen from '@/app/food/template/[templateId]';
+import GoalsScreen from '@/app/settings/goals';
 import LogWeightScreen from '@/app/weight/log';
 import { eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
 
@@ -17,6 +19,8 @@ const routes = {
   '(tabs)/food': FoodTab,
   '(tabs)/profile': () => <Text>Profile screen</Text>,
   'food/add': AddFoodScreen,
+  'food/template/[templateId]': TemplateScreen,
+  'settings/goals': GoalsScreen,
   'weight/log': LogWeightScreen,
 };
 
@@ -78,10 +82,9 @@ describe('Today dashboard', () => {
     const eaten = a.calories + b.calories;
     const target = handle.repositories.profile.getGoal()!.calorieTarget;
     expect(await screen.findByLabelText(`${fmt(target - eaten)} kilocalories left`)).toBeTruthy();
-    expect(screen.getByLabelText(`Food: ${fmt(eaten)}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Eaten: ${fmt(eaten)}`)).toBeTruthy();
     expect(screen.getByLabelText('Exercise: 320, estimate')).toBeTruthy();
-    expect(screen.getByLabelText(`Net: ${fmt(eaten - 320)}, food − exercise`)).toBeTruthy();
-    expect(screen.getByLabelText('Workout min: 40')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /40 min · ≈ 320 kcal/ })).toBeTruthy();
     expect(screen.getByText('Masala dosa')).toBeTruthy();
     expect(screen.getByText(/exercise isn.t added back/)).toBeTruthy();
   });
@@ -97,15 +100,17 @@ describe('Today dashboard', () => {
     expect(screen.getByText('kcal over')).toBeTruthy();
   });
 
-  it('quick actions are all enabled; Add food opens search', async () => {
+  it('quick actions are all enabled; Search opens food search', async () => {
     const { Wrapper } = createWrapper(onboardedDb());
     renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
 
-    expect((await screen.findByRole('button', { name: 'Scan food' })).props.accessibilityState).toMatchObject({
+    expect((await screen.findByRole('button', { name: 'Snap meal' })).props.accessibilityState).toMatchObject({
       disabled: false,
     });
-    expect(screen.getByRole('button', { name: 'Log workout' }).props.accessibilityState).toMatchObject({ disabled: false });
-    fireEvent.press(screen.getByRole('button', { name: 'Add food' }));
+    for (const name of ['Barcode', 'Weigh in']) {
+      expect(screen.getByRole('button', { name }).props.accessibilityState).toMatchObject({ disabled: false });
+    }
+    fireEvent.press(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByLabelText('Search foods')).toBeTruthy();
   });
 
@@ -117,10 +122,118 @@ describe('Today dashboard', () => {
 
     fireEvent.press(await screen.findByRole('button', { name: 'Previous day' }));
     expect(await screen.findByText('Idli')).toBeTruthy();
+    // Added a day late, so its saved time is a placeholder and isn't shown.
+    expect(screen.queryByText(/\d (AM|PM)$/)).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Open diary' }));
 
     expect(await screen.findByText('2 pieces · 80 g')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy breakfast to today' })).toBeTruthy();
+  });
+});
+
+describe('water on Today', () => {
+  it('counts glasses, undoes the last one, and keeps days apart', async () => {
+    const handle = onboardedDb();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    expect(await screen.findByLabelText('Water: 0 litres')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove last drink' })).toBeNull();
+    const add = () => fireEvent.press(screen.getByRole('button', { name: 'Add a 250 ml glass of water' }));
+    add();
+    expect(await screen.findByLabelText('Water: 0.25 litres')).toBeTruthy();
+    add();
+    expect(await screen.findByLabelText('Water: 0.5 litres')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Remove last drink' }));
+    expect(await screen.findByLabelText('Water: 0.25 litres')).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Previous day' }));
+    expect(await screen.findByLabelText('Water: 0 litres')).toBeTruthy();
+    expect(handle.repositories.water.dayTotalMl(todayLocal())).toBe(250);
+  });
+
+  it('sets an optional goal from Goal & targets', async () => {
+    const handle = onboardedDb();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Set a water goal' }));
+    fireEvent.changeText(await screen.findByLabelText('Water goal'), '2.5');
+    fireEvent.press(screen.getByRole('button', { name: 'Set water goal' }));
+    await waitFor(() => expect(handle.repositories.settings.get('dailyWaterGoalMl')).toBe(2500));
+    fireEvent.press(await screen.findByRole('button', { name: 'No water goal' }));
+    await waitFor(() => expect(handle.repositories.settings.get('dailyWaterGoalMl')).toBe(0));
+  });
+});
+
+describe('activity goals', () => {
+  it('sets, checks and clears distance and active-energy goals', async () => {
+    const handle = onboardedDb();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/settings/goals', wrapper: Wrapper });
+    const get = handle.repositories.settings.get;
+
+    fireEvent.changeText(await screen.findByLabelText('Distance goal'), '7,5');
+    fireEvent.press(screen.getByRole('button', { name: 'Set distance goal' }));
+    await waitFor(() => expect(get('dailyDistanceGoalKm')).toBe(7.5));
+
+    fireEvent.changeText(screen.getByLabelText('Active energy goal'), '20');
+    fireEvent.press(screen.getByRole('button', { name: 'Set active energy goal' }));
+    expect(await screen.findByText('Enter 50–5,000 kcal.')).toBeTruthy();
+    expect(get('dailyActiveKcalGoal')).toBe(0);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'No distance goal' }));
+    await waitFor(() => expect(get('dailyDistanceGoalKm')).toBe(0));
+  });
+});
+
+describe('suggestions and streak on Today', () => {
+  const saveMeal = (handle: Handle, name: string, calories: number, proteinG: number) =>
+    handle.repositories.templates.create({
+      name,
+      items: [{ name, quantity: 1, unit: 'plate', grams: 300, calories, proteinG, carbsG: 40, fatG: 10, fiberG: 5, verification: 'user' }],
+    });
+
+  it('offers saved meals that fit and opens the one tapped', async () => {
+    const handle = onboardedDb();
+    saveMeal(handle, 'Paneer and rotis', 600, 38);
+    saveMeal(handle, 'Feast', 9000, 200);
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+
+    const left = handle.repositories.profile.getGoal()!.calorieTarget - 600;
+    fireEvent.press(await screen.findByRole('button', { name: `Paneer and rotis, 600 kcal, 38 g protein, leaves ${fmt(left)} kcal` }));
+    expect(screen.queryByText('Feast')).toBeNull();
+    await waitFor(() => expect(screen.getPathname()).toMatch(/^\/food\/template\//));
+  });
+
+  it('shows no suggestions without saved meals or on past days', async () => {
+    const handle = onboardedDb();
+    const { Wrapper, queryClient } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+    await screen.findByLabelText('Water: 0 litres');
+    expect(screen.queryByText('From your saved meals.', { exact: false })).toBeNull();
+
+    saveMeal(handle, 'Dal rice', 450, 18);
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText('Dal rice')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Previous day' }));
+    await waitFor(() => expect(screen.queryByText('Dal rice')).toBeNull());
+  });
+
+  it('shows the streak from two days on', async () => {
+    const handle = onboardedDb();
+    const today = todayLocal();
+    logSeed(handle, 'idli', 2, 'piece', 'breakfast', shiftDate(today, -1));
+    const { Wrapper, queryClient } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
+    await screen.findByLabelText('Water: 0 litres');
+    expect(screen.queryByText(/logging streak/)).toBeNull();
+
+    logSeed(handle, 'idli', 2, 'piece', 'breakfast', shiftDate(today, -2));
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText('2-day logging streak')).toBeTruthy();
+    expect(screen.getByLabelText('2-day logging streak. Log a meal to add today.')).toBeTruthy();
   });
 });
 

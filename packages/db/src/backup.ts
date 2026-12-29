@@ -31,6 +31,8 @@ import {
   mealTemplates,
   profiles,
   reminders,
+  waterLogs,
+  workoutRoutes,
   workoutSets,
   workouts,
 } from './schema.js';
@@ -51,7 +53,7 @@ interface TableSpec {
 }
 
 /** Device-only settings: never exported, never restored. */
-const DEVICE_SETTINGS = ['healthConnectEnabled', 'healthLastSyncAt'];
+const DEVICE_SETTINGS = ['healthConnectEnabled', 'healthLastSyncAt', 'lastBackupAt'];
 
 /** Insert order respects foreign keys; deletes run in reverse. */
 const TABLES = {
@@ -74,9 +76,11 @@ const TABLES = {
   exercises: { table: exercises, key: 'id', owned: () => eq(exercises.isCustom, true) },
   workouts: { table: workouts, key: 'id' },
   workout_sets: { table: workoutSets, key: 'id' },
+  workout_routes: { table: workoutRoutes, key: 'workoutId' },
   activity_logs: { table: activityLogs, key: 'id' },
   bodyweight_entries: { table: bodyweightEntries, key: 'id' },
   body_measurements: { table: bodyMeasurements, key: 'id' },
+  water_logs: { table: waterLogs, key: 'id' },
   health_sync_records: { table: healthSyncRecords, key: 'id' },
 } satisfies Record<string, TableSpec>;
 

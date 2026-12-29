@@ -185,11 +185,16 @@ describe('live walk/run tracking', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Finish' }));
     fireEvent.press(await screen.findByRole('button', { name: 'Finish and save' }));
     expect(await screen.findByText('Walk saved')).toBeTruthy();
+    expect(screen.getByRole('image', { name: /Route map/ })).toBeTruthy();
 
     // Saved: 10 moving minutes (12 − 2 paused), ~1.11 km, steps in the notes; session cleared, GPS stopped.
     const [w] = handle.repositories.workouts.recent(1);
     expect(w).toMatchObject({ type: 'cardio', durationMin: 10 });
     expect(handle.repositories.workouts.get(w!.id)!.source).toBe('tracked'); // read-only from here
+    // The route is kept on the device: two stretches (the pause isn't drawn), each a straight line north.
+    const route = handle.repositories.workouts.route(w!.id)!;
+    expect(route.map((seg) => seg.length)).toEqual([2, 2]);
+    expect(route[0]![0]!.lat).toBeCloseTo(13, 4);
     expect(w!.distanceKm).toBeCloseTo(1.11, 1);
     expect(w!.notes).toBe('Tracked live · 1,350 steps (while the app was open)');
     expect(w!.estCalories).toBeGreaterThan(0);
@@ -224,7 +229,7 @@ describe('live walk/run tracking', () => {
 
   it('opens the tracking screen from the live notification', async () => {
     mount('/(tabs)/activity');
-    await screen.findByText('Track a walk or run');
+    await screen.findByText('Live tracking');
     act(() => {
       for (const l of notif.responseListeners) l({ notification: { request: { content: { data: { kind: 'live-tracking' } } } } });
     });

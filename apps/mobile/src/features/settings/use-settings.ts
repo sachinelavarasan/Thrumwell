@@ -26,6 +26,20 @@ export function useUpdateSetting() {
   });
 }
 
+/** Add or remove one planned training weekday. Reads the stored list, so quick taps can't undo each other. */
+export function useToggleTrainingDay() {
+  const { settings } = useRepositories();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (day: number) => {
+      const days = settings.get('trainingDays');
+      const next = days.includes(day) ? days.filter((d) => d !== day) : [...days, day].sort((a, b) => a - b);
+      settings.set('trainingDays', next);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: settingsKeys.all }),
+  });
+}
+
 /** The "Food amounts" preference ('g' until settings load). Stored amounts are always grams. */
 export function useFoodUnit() {
   return useSettings().data?.foodUnit ?? 'g';

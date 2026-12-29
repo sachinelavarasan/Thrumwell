@@ -1,0 +1,76 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+
+import { useTheme } from '@/theme/theme-provider';
+import { Brand, type ColorToken } from '@/theme/tokens';
+
+/** Height of the mark relative to its width. */
+export const BRAND_MARK_RATIO = 624 / 655;
+
+/** The Thrumwell "T" as vectors, so it stays sharp at any size. Decorative: name the app in text beside it. */
+export function BrandMark({ width }: { width: number }) {
+  return (
+    <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+      <Svg width={width} height={width * BRAND_MARK_RATIO} viewBox="205 238 655 624">
+        <Defs>
+          <LinearGradient id="crossbar" x1="0" y1="0.6" x2="1" y2="0.3">
+            {Brand.crossbar.map((c, i) => (
+              <Stop key={c} offset={i / 2} stopColor={c} />
+            ))}
+          </LinearGradient>
+          <LinearGradient id="stem" x1="0.1" y1="1" x2="0.9" y2="0">
+            {Brand.stem.map((c, i) => (
+              <Stop key={c} offset={i / 2} stopColor={c} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Path
+          fill="url(#crossbar)"
+          d="M205 522C212 360 310 254 465 254H740Q820 254 860 238C852 370 770 465 645 465H430Q280 467 205 522Z"
+        />
+        <Path fill="url(#stem)" d="M645 471C642 520 637 560 633 600C625 750 510 858 357 862V710C357 580 470 476 645 471Z" />
+      </Svg>
+    </View>
+  );
+}
+
+/** Corner radii of the logo's leaf: two round corners, two pointed ones. */
+export function leafCorners(round: number, point: number): ViewStyle {
+  return {
+    borderTopLeftRadius: round,
+    borderBottomRightRadius: round,
+    borderTopRightRadius: point,
+    borderBottomLeftRadius: point,
+  };
+}
+
+/** A square leaf, e.g. behind an account's initial. */
+export function Leaf({
+  size,
+  color,
+  style,
+  children,
+}: {
+  size: number;
+  color: ColorToken;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.leaf,
+        leafCorners(size * 0.6, size * 0.1),
+        { width: size, height: size, backgroundColor: colors[color] },
+        style,
+      ]}>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  leaf: { alignItems: 'center', justifyContent: 'center' },
+});

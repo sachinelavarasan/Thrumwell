@@ -28,7 +28,8 @@ import {
   isTrackedWorkout,
   workoutTitle,
 } from '@/features/workouts/format';
-import { useDeleteWorkout, useRecordsIn, useWorkout } from '@/features/workouts/queries';
+import { RouteMap } from '@/features/tracking/route-map';
+import { useDeleteWorkout, useRecordsIn, useWorkout, useWorkoutRoute } from '@/features/workouts/queries';
 import { goBackOr } from '@/lib/navigation';
 import { Space } from '@/theme/tokens';
 
@@ -44,6 +45,7 @@ export default function WorkoutDetailScreen() {
   const imported = w ? isImportedWorkout(w) : false;
   const tracked = w ? isTrackedWorkout(w) : false;
   const editable = !imported && !tracked;
+  const route = useWorkoutRoute(workoutId, tracked);
   const edit = () =>
     w && router.push({ pathname: w.type === 'cardio' ? '/workout/cardio' : '/workout/strength', params: { id: w.id } });
 
@@ -99,6 +101,13 @@ export default function WorkoutDetailScreen() {
               color="calories"
             />
           </View>
+
+          {route.data ? (
+            <Surface style={styles.block}>
+              <AppText variant="h3">Route</AppText>
+              <RouteMap route={route.data} />
+            </Surface>
+          ) : null}
 
           {w.type === 'cardio' ? (
             <CardioDetails w={w} />

@@ -12,6 +12,7 @@ import { createReminderRepository } from './reminders.js';
 import { createReportRepository } from './reports.js';
 import { createSettingsRepository } from './settings.js';
 import { createTemplateRepository } from './templates.js';
+import { createWaterRepository } from './water.js';
 import { createWorkoutRepository } from './workouts.js';
 
 export * from './activity.js';
@@ -27,6 +28,7 @@ export * from './reminders.js';
 export * from './reports.js';
 export * from './settings.js';
 export * from './templates.js';
+export * from './water.js';
 export * from './workouts.js';
 
 /** Every repository over one database — what the app and UI tests consume. */
@@ -47,6 +49,7 @@ export function createRepositories(db: Db) {
     reports: createReportRepository(db),
     reminders: createReminderRepository(db),
     health: createHealthRepository(db),
+    water: createWaterRepository(db),
   };
 }
 

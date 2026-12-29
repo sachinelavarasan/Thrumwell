@@ -19,7 +19,7 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
     {
       title: 'Data stored on your device',
       paragraphs: [
-        "Your profile, goals, meals, meal photos, workouts, weight, measurements, reminders and settings are stored only in the app's local database on your phone. They are not uploaded anywhere.",
+        "Your profile, goals, meals, meal photos, water, workouts, weight, measurements, reminders and settings are stored only in the app's local database on your phone. They are not uploaded anywhere.",
         'Uninstalling the app, or using "Erase all data" in Data & storage, deletes them.',
       ],
     },

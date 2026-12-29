@@ -186,11 +186,22 @@ describe('imported data in the app', () => {
     const handle = onboardedDb();
     handle.repositories.settings.set('healthConnectEnabled', true);
     handle.repositories.health.setDaily(todayLocal(), { steps: 8432, distanceKm: 6.15, activeKcal: 377 });
-    const { Wrapper } = createWrapper(handle);
+    const { Wrapper, queryClient } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/activity', wrapper: Wrapper });
     expect(await screen.findByText('8,432')).toBeTruthy();
     expect(screen.getByText('6.2')).toBeTruthy();
     expect(screen.getByText('377')).toBeTruthy();
+    expect(screen.getByLabelText('Distance: 6.2 km, no goal set')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set daily activity goals' })).toBeTruthy();
+
+    handle.repositories.settings.set('dailyStepsGoal', 10000);
+    handle.repositories.settings.set('dailyDistanceGoalKm', 8);
+    handle.repositories.settings.set('dailyActiveKcalGoal', 300);
+    await queryClient.invalidateQueries();
+    expect(await screen.findByLabelText('Steps: 8,432 of 10,000, 84 percent of goal')).toBeTruthy();
+    expect(screen.getByLabelText('Distance: 6.2 of 8 km, 76 percent of goal')).toBeTruthy();
+    expect(screen.getByLabelText('Active energy: 377 of 300 kcal, 125 percent of goal')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set daily activity goals' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Sync now' })).toBeTruthy();
   });
 

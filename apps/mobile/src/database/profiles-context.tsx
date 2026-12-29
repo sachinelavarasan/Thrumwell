@@ -1,6 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { closeDatabaseNow } from './closing';
 import {
   createPinLock,
   createProfileEntry,
@@ -75,10 +76,11 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Runs after the commit that removed the account: if it was the active one,
-  // its <DatabaseProvider> has unmounted (closing SQLite) by now.
+  // its <DatabaseProvider> has unmounted and scheduled the close; finish it before deleting the files.
   useEffect(() => {
     const queue = pendingDelete.current.splice(0);
     for (const p of queue) {
+      closeDatabaseNow(p.dbName);
       deleteDatabaseFiles(p.dbName);
       deleteProfilePhotoDir(p.id);
     }

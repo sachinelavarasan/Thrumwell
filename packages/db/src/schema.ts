@@ -388,6 +388,33 @@ export const bodyMeasurements = sqliteTable(
   (t) => [index('body_measurements_measured_idx').on(t.measuredAt)],
 );
 
+/**
+ * GPS route of a tracked walk or run (see route.ts for the encoding). One row
+ * per workout, deleted with it. Stays on the device; included in backups.
+ */
+export const workoutRoutes = sqliteTable('workout_routes', {
+  workoutId: text('workout_id')
+    .primaryKey()
+    .references(() => workouts.id, { onDelete: 'cascade' }),
+  /** JSON segments of [lat, lon, secondsSinceStart]. */
+  points: text('points').notNull(),
+  pointCount: integer('point_count').notNull(),
+  createdAt: createdAt(),
+});
+
+/** One drink. The day's total is the sum, so an undo removes exactly the last drink. */
+export const waterLogs = sqliteTable(
+  'water_logs',
+  {
+    id: id(),
+    localDate: text('local_date').notNull(),
+    loggedAt: integer('logged_at', { mode: 'number' }).notNull(),
+    amountMl: integer('amount_ml').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('water_logs_date_idx').on(t.localDate)],
+);
+
 // ─────────────────────────── caches ────────────────────────────
 
 /** Rebuildable per-day rollup. Never the source of truth. */

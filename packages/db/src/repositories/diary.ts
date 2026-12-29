@@ -7,8 +7,9 @@ import {
   sumMacros,
   type Macros,
 } from '@thrumwell/nutrition-core';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray, lte } from 'drizzle-orm';
 import type { Db } from '../client.js';
+import { toLocalDate } from '../dates.js';
 import { newId } from '../ids.js';
 import {
   foodItems,
@@ -62,6 +63,12 @@ export interface MealSummary {
   mealType: MealType;
   logs: LogWithItems[];
   totals: Macros;
+}
+
+export interface LoggingStreak {
+  /** Consecutive days with food logged, ending today — or yesterday while today is still empty. */
+  days: number;
+  loggedToday: boolean;
 }
 
 export interface DaySummary {
@@ -121,6 +128,12 @@ const roundMacros = (m: Macros): Macros => ({
   fatG: round1(m.fatG),
   fiberG: round1(m.fiberG),
 });
+
+/** Calendar arithmetic (not ms), so DST changes can't skip or repeat a day. */
+function previousDate(localDate: string): string {
+  const [y, m, d] = localDate.split('-').map(Number);
+  return toLocalDate(new Date(y!, m! - 1, d! - 1));
+}
 
 export function createDiaryRepository(db: Db) {
   const insertItems = (tx: Db, logId: string, items: readonly LogItemInput[]) => {
@@ -191,6 +204,26 @@ export function createDiaryRepository(db: Db) {
         insertItems(tx, id, input.items);
       });
       return id;
+    },
+
+    /** Days in a row with food logged. An empty today doesn't break the streak until the day is over. */
+    loggingStreak(today: string): LoggingStreak {
+      const dates = db
+        .selectDistinct({ d: foodLogs.localDate })
+        .from(foodLogs)
+        .where(lte(foodLogs.localDate, today))
+        .orderBy(desc(foodLogs.localDate))
+        .all()
+        .map((r) => r.d);
+      const loggedToday = dates[0] === today;
+      let expected = loggedToday ? today : previousDate(today);
+      let days = 0;
+      for (const d of dates) {
+        if (d !== expected) break;
+        days += 1;
+        expected = previousDate(expected);
+      }
+      return { days, loggedToday };
     },
 
     getLog(id: string): LogWithItems | null {

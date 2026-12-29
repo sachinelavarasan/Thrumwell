@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import { AppText, Button, DateSelector, ErrorState, LoadingState, Surface } from '@/components/ui';
 import { dateLabel, shiftDate, todayLocal } from '@/features/food/format';
-import { useGoal } from '@/features/profile/queries';
+import { useDayGoal } from '@/features/goals/day-targets';
 import { Card, MacroSplit, NutritionAverages, Stats, targetsOf } from '@/features/progress/components';
 import { useReportDays } from '@/features/progress/queries';
 import { WorkoutList } from '@/features/workouts/components';
@@ -20,7 +20,7 @@ export default function DailyReportScreen() {
   const today = todayLocal();
   const [date, setDate] = useState(isDate(params.date) && params.date <= today ? params.date : today);
   const days = useReportDays(date, date);
-  const goal = useGoal();
+  const goal = useDayGoal(date);
   const workouts = useWorkoutsOnDate(date);
 
   const d = days.data?.[0];

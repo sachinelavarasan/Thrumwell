@@ -25,10 +25,28 @@ export interface AppSettings {
   healthLastSyncAt: number;
   /** Daily steps goal chosen by the user; 0 = no goal (nothing is assumed). */
   dailyStepsGoal: number;
+  /** Daily water goal in ml chosen by the user; 0 = no goal (nothing is assumed). */
+  dailyWaterGoalMl: number;
+  /** Daily distance goal in km chosen by the user; 0 = no goal. */
+  dailyDistanceGoalKm: number;
+  /** Daily active-energy goal in kcal chosen by the user; 0 = no goal. Never part of the food budget. */
+  dailyActiveKcalGoal: number;
+  /** Use separate workout-day and rest-day targets (needs `trainingDays`). */
+  matchWorkoutDays: boolean;
+  /** Weekdays the user plans to train, 0 = Sunday … 6 = Saturday, ascending. */
+  trainingDays: readonly number[];
+  /** Epoch ms of the last backup saved from this phone (0 = never). Not carried by backups. */
+  lastBackupAt: number;
 }
 
 export const STEPS_GOAL_MIN = 1000;
 export const STEPS_GOAL_MAX = 100000;
+export const WATER_GOAL_MIN_ML = 500;
+export const WATER_GOAL_MAX_ML = 10000;
+export const DISTANCE_GOAL_MIN_KM = 0.5;
+export const DISTANCE_GOAL_MAX_KM = 100;
+export const ACTIVE_KCAL_GOAL_MIN = 50;
+export const ACTIVE_KCAL_GOAL_MAX = 5000;
 
 export type SettingKey = keyof AppSettings;
 
@@ -43,6 +61,12 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   healthConnectEnabled: false,
   healthLastSyncAt: 0,
   dailyStepsGoal: 0,
+  dailyWaterGoalMl: 0,
+  dailyDistanceGoalKm: 0,
+  dailyActiveKcalGoal: 0,
+  matchWorkoutDays: false,
+  trainingDays: [],
+  lastBackupAt: 0,
 };
 
 const oneOf =
@@ -63,6 +87,16 @@ const VALIDATORS: { [K in SettingKey]: (v: unknown) => v is AppSettings[K] } = {
   healthLastSyncAt: (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0,
   dailyStepsGoal: (v): v is number =>
     Number.isInteger(v) && (v === 0 || ((v as number) >= STEPS_GOAL_MIN && (v as number) <= STEPS_GOAL_MAX)),
+  dailyWaterGoalMl: (v): v is number =>
+    Number.isInteger(v) && (v === 0 || ((v as number) >= WATER_GOAL_MIN_ML && (v as number) <= WATER_GOAL_MAX_ML)),
+  dailyDistanceGoalKm: (v): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && (v === 0 || (v >= DISTANCE_GOAL_MIN_KM && v <= DISTANCE_GOAL_MAX_KM)),
+  dailyActiveKcalGoal: (v): v is number =>
+    Number.isInteger(v) && (v === 0 || ((v as number) >= ACTIVE_KCAL_GOAL_MIN && (v as number) <= ACTIVE_KCAL_GOAL_MAX)),
+  matchWorkoutDays: (v): v is boolean => typeof v === 'boolean',
+  trainingDays: (v): v is readonly number[] =>
+    Array.isArray(v) && v.every((d, i) => Number.isInteger(d) && d >= 0 && d <= 6 && (i === 0 || d > v[i - 1])),
+  lastBackupAt: (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0,
 };
 
 function parse<K extends SettingKey>(key: K, raw: string | undefined): AppSettings[K] {

@@ -8,6 +8,20 @@
       "when": 1796959275930,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798560337034,
+      "tag": "0001_water_logs",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798560759531,
+      "tag": "0002_workout_routes",
+      "breakpoints": true
     }
   ]
 }

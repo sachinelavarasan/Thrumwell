@@ -142,3 +142,9 @@ export const VariantColor: Record<TextVariant, ColorToken> = {
 };
 
 export const MaxContentWidth = 720;
+
+/** The logo's own gradients. For the brand mark only; UI uses the palette above. */
+export const Brand = {
+  crossbar: ['#4FE6BE', '#98EC8A', '#E9E858'],
+  stem: ['#F5DB43', '#FF9F4A', '#FF5F62'],
+} as const;

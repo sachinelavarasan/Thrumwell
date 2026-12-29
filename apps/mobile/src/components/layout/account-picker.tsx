@@ -1,12 +1,13 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackHandler, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Icon, InputField } from '@/components/ui';
+import { AccountLeaf, AuthShell } from '@/components/layout/auth-shell';
+import { AppText, BrandMark, Button, Icon, InputField, leafCorners, PressableScale, Reveal } from '@/components/ui';
+import type { AppProfile } from '@/database/profiles';
 import { useProfiles } from '@/database/profiles-context';
 import { useTheme } from '@/theme/theme-provider';
-import { MaxContentWidth, Radius, Space, TouchTarget } from '@/theme/tokens';
+import { Border, Space } from '@/theme/tokens';
 
 /**
  * Shown when the app starts and there's an account to choose: pick who's
@@ -14,126 +15,151 @@ import { MaxContentWidth, Radius, Space, TouchTarget } from '@/theme/tokens';
  * Rendered outside any account's database, like the lock screen.
  */
 export function AccountPicker() {
-  const { colors } = useTheme();
-  const { profiles, activeProfile, chooseAccount, createAccount } = useProfiles();
   const [creating, setCreating] = useState(false);
-  const [name, setName] = useState('');
 
   useEffect(() => {
     void SplashScreen.hideAsync();
   }, []);
+
+  return (
+    <AuthShell key={creating ? 'create' : 'pick'}>
+      {creating ? <CreateAccount onCancel={() => setCreating(false)} /> : <PickAccount onCreate={() => setCreating(true)} />}
+    </AuthShell>
+  );
+}
+
+function PickAccount({ onCreate }: { onCreate: () => void }) {
+  const { colors } = useTheme();
+  const { profiles, activeProfile, chooseAccount } = useProfiles();
+  const others = profiles.filter((p) => p.id !== activeProfile.id);
+
+  return (
+    <>
+      <BrandMark width={44} />
+      <AppText variant="display" accessibilityRole="header">
+        Who’s using Thrumwell?
+      </AppText>
+
+      <View style={styles.accounts}>
+        <Reveal>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={openLabel(activeProfile, true)}
+            onPress={() => chooseAccount(activeProfile.id)}
+            style={[styles.lastUsed, { backgroundColor: colors.accent }]}>
+            <AppText variant="bodySecondary" color="onAccent">
+              {statusOf(activeProfile, true)}
+            </AppText>
+            <View style={styles.lastUsedRow}>
+              <AppText variant="title" color="onAccent" numberOfLines={2} style={styles.flex}>
+                {activeProfile.name}
+              </AppText>
+              <Icon name={activeProfile.pin ? 'lock-outline' : 'arrow-right'} size={28} color="onAccent" />
+            </View>
+          </PressableScale>
+        </Reveal>
+
+        {others.map((p, i) => (
+          <Reveal key={p.id} index={i + 1}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={openLabel(p, false)}
+              onPress={() => chooseAccount(p.id)}
+              style={[styles.row, { borderBottomColor: colors.border }]}>
+              <AccountLeaf name={p.name} />
+              <View style={styles.flex}>
+                <AppText variant="h2" numberOfLines={1}>
+                  {p.name}
+                </AppText>
+                {p.setUp ? null : <AppText variant="bodySecondary">{statusOf(p, false)}</AppText>}
+              </View>
+              <Icon name={p.pin ? 'lock-outline' : 'arrow-right'} size={20} color="textSecondary" />
+            </PressableScale>
+          </Reveal>
+        ))}
+      </View>
+
+      <View style={styles.bottom}>
+        <Button label="Create new account" icon="plus" variant="secondary" onPress={onCreate} fullWidth />
+      </View>
+    </>
+  );
+}
+
+function CreateAccount({ onCancel }: { onCancel: () => void }) {
+  const { createAccount } = useProfiles();
+  const [name, setName] = useState('');
+
+  // The phone's back button returns to the list instead of leaving the app.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onCancel();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onCancel]);
 
   const create = () => {
     const trimmed = name.trim();
     if (trimmed) createAccount(trimmed);
   };
 
+  // Kept at the top of the page, clear of the keyboard.
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.head}>
-          <AppText variant="h1" align="center" accessibilityRole="header">
-            Who’s using Thrumwell?
-          </AppText>
-          <AppText variant="bodySecondary" align="center">
-            Each account keeps its own diary, goals and progress.
-          </AppText>
-        </View>
-
-        <View style={styles.list}>
-          {profiles.map((p) => {
-            const initial = p.name.trim().charAt(0).toUpperCase() || 'P';
-            const last = p.id === activeProfile.id;
-            const status = [p.setUp ? null : 'Not set up yet', last ? 'Last used' : null].filter(Boolean).join(' · ');
-            return (
-              <Pressable
-                key={p.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${p.name}${p.pin ? ', locked' : ''}${status ? `, ${status}` : ''}`}
-                onPress={() => chooseAccount(p.id)}
-                style={({ pressed }) => [styles.row, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-                <View style={[styles.avatar, { backgroundColor: colors.accentMuted }]}>
-                  <AppText variant="bodyStrong" color="accent">
-                    {initial}
-                  </AppText>
-                </View>
-                <View style={styles.flex}>
-                  <AppText variant="bodyStrong" numberOfLines={1}>
-                    {p.name}
-                  </AppText>
-                  {status ? (
-                    <AppText variant="caption" color="textSecondary">
-                      {status}
-                    </AppText>
-                  ) : null}
-                </View>
-                {p.pin ? <Icon name="lock-outline" size={18} color="textTertiary" /> : null}
-                <Icon name="chevron-right" size={20} color="textTertiary" />
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {creating ? (
-          <View style={styles.create}>
-            <InputField
-              label="Account name"
-              placeholder="e.g. Priya, Cut phase"
-              value={name}
-              onChangeText={setName}
-              autoFocus
-              maxLength={40}
-              returnKeyType="done"
-              onSubmitEditing={create}
-            />
-            <Button label="Create account" icon="account-plus-outline" onPress={create} disabled={!name.trim()} fullWidth />
-            <Button
-              label="Cancel"
-              variant="ghost"
-              onPress={() => {
-                setCreating(false);
-                setName('');
-              }}
-              fullWidth
-            />
-          </View>
-        ) : (
-          <Button
-            label="Create new account"
-            icon="account-plus-outline"
-            variant="secondary"
-            onPress={() => setCreating(true)}
-            fullWidth
-          />
-        )}
-      </ScrollView>
-    </SafeAreaView>
+    <>
+      <View style={styles.head}>
+        <AppText variant="display" accessibilityRole="header">
+          Name the new account
+        </AppText>
+        <AppText variant="bodySecondary">It keeps its own diary, goals and progress on this phone.</AppText>
+      </View>
+      <InputField
+        label="Account name"
+        placeholder="e.g. Priya, Cut phase"
+        value={name}
+        onChangeText={setName}
+        autoFocus
+        maxLength={40}
+        returnKeyType="done"
+        onSubmitEditing={create}
+      />
+      <View style={styles.actions}>
+        <Button label="Create account" onPress={create} disabled={!name.trim()} fullWidth />
+        <Button label="Cancel" variant="ghost" onPress={onCancel} fullWidth />
+      </View>
+    </>
   );
 }
 
+function statusOf(p: AppProfile, last: boolean): string {
+  return [p.setUp ? null : 'Not set up yet', last ? 'Last used' : null].filter(Boolean).join(' · ');
+}
+
+function openLabel(p: AppProfile, last: boolean): string {
+  const status = statusOf(p, last);
+  return `Open ${p.name}${p.pin ? ', locked' : ''}${status ? `, ${status}` : ''}`;
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1 },
   flex: { flex: 1 },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    gap: Space.xl,
-    padding: Space.xxl,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
+  head: { gap: Space.md },
+  accounts: { gap: Space.sm },
+  lastUsed: {
+    ...leafCorners(72, Space.md),
+    minHeight: 176,
+    paddingHorizontal: Space.xxxl,
+    paddingVertical: Space.xxl,
+    justifyContent: 'space-between',
+    gap: Space.xxl,
   },
-  head: { gap: Space.sm },
-  list: { gap: Space.sm },
+  lastUsedRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Space.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.md,
-    minHeight: TouchTarget + Space.md,
-    paddingHorizontal: Space.lg,
-    paddingVertical: Space.sm,
-    borderRadius: Radius.md,
+    gap: Space.lg,
+    paddingVertical: Space.lg,
+    borderBottomWidth: Border.width,
   },
-  avatar: { width: 40, height: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
-  create: { gap: Space.md },
+  bottom: { flexGrow: 1, justifyContent: 'flex-end' },
+  actions: { gap: Space.sm },
 });

@@ -1,56 +1,57 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { ScreenContainer } from '@/components/layout/screen';
-import { AppText, Button, Icon, Surface } from '@/components/ui';
+import { AuthShell, useCompactHeight } from '@/components/layout/auth-shell';
+import { AppText, BRAND_MARK_RATIO, BrandMark, Button, Reveal } from '@/components/ui';
 import { useOptionalProfiles } from '@/database/profiles-context';
-import { useTheme } from '@/theme/theme-provider';
 import { Space } from '@/theme/tokens';
 
-const POINTS = [
-  { icon: 'cellphone-lock', text: 'No account. Your data stays on this phone.' },
-  { icon: 'wifi-off', text: 'Works offline — internet only for AI photo analysis.' },
-  { icon: 'calculator-variant-outline', text: 'Targets from your body and goal, editable any time.' },
-] as const;
-
 export default function WelcomeScreen() {
-  const { colors } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const compact = useCompactHeight();
   const profilesCtx = useOptionalProfiles();
   const hasOtherProfiles = (profilesCtx?.profiles.length ?? 0) > 1;
+  // As large as fits above the text; it runs off the right edge on purpose.
+  const mark = Math.min(width * 1.05, (height * (compact ? 0.28 : 0.42)) / BRAND_MARK_RATIO, 520);
+
   return (
-    <ScreenContainer>
-      <View style={styles.hero}>
-        <View style={[styles.logo, { backgroundColor: colors.accentMuted }]}>
-          <Icon name="leaf" size={32} color="accent" />
+    <AuthShell>
+      <View style={[styles.art, { height: mark * BRAND_MARK_RATIO }]}>
+        <View style={{ position: 'absolute', right: -mark * 0.16 }}>
+          <Reveal>
+            <BrandMark width={mark} />
+          </Reveal>
         </View>
-        <AppText variant="display">Thrumwell</AppText>
-        <AppText variant="bodySecondary">
-          Track food, workouts and weight in one calm daily view. Setup takes about a minute.
-        </AppText>
       </View>
-      <Surface style={styles.points}>
-        {POINTS.map((p) => (
-          <View key={p.icon} style={styles.point}>
-            <Icon name={p.icon} color="accent" />
-            <AppText variant="body" style={styles.pointText}>
-              {p.text}
+
+      <View style={styles.bottom}>
+        <Reveal index={1}>
+          <View style={styles.text}>
+            <AppText variant="display" accessibilityRole="header">
+              Thrumwell
+            </AppText>
+            <AppText variant="h2">Your health, in rhythm.</AppText>
+            <AppText variant="body" color="textSecondary">
+              Food, workouts and weight in one daily view. There’s no sign-up, and your diary stays on this phone. Only AI
+              photo analysis needs the internet.
             </AppText>
           </View>
-        ))}
-      </Surface>
-      <Button label="Get started" onPress={() => router.push('/onboarding/body')} fullWidth />
-      <Button label="Restore from a backup" variant="ghost" onPress={() => router.push('/restore')} fullWidth />
-      {hasOtherProfiles ? (
-        <Button label="Switch account" variant="ghost" onPress={() => router.push('/settings/profiles')} fullWidth />
-      ) : null}
-    </ScreenContainer>
+        </Reveal>
+        <View style={styles.actions}>
+          <Button label="Get started" onPress={() => router.push('/onboarding/body')} fullWidth />
+          <Button label="Restore from a backup" variant="ghost" onPress={() => router.push('/restore')} fullWidth />
+          {hasOtherProfiles ? (
+            <Button label="Switch account" variant="ghost" onPress={() => router.push('/settings/profiles')} fullWidth />
+          ) : null}
+        </View>
+      </View>
+    </AuthShell>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: Space.md, paddingTop: Space.huge },
-  logo: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  points: { gap: Space.lg },
-  point: { flexDirection: 'row', gap: Space.md, alignItems: 'flex-start' },
-  pointText: { flex: 1 },
+  art: { marginTop: Space.sm },
+  bottom: { flexGrow: 1, justifyContent: 'flex-end', gap: Space.xxxl },
+  text: { gap: Space.md },
+  actions: { gap: Space.xs },
 });

@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, ErrorState, InputField, ListRow, LoadingState, Surface } from '@/components/ui';
+import { AppText, Button, ConfirmationDialog, ErrorState, InputField, ListRow, LoadingState, Surface, ToggleRow } from '@/components/ui';
 import { useCleanUpPhotos, useClearAllData, useCreateBackup, useExportCsv, useStorageUsage } from '@/features/backup/queries';
 import { formatBytes, PickerCancelled } from '@/services/backup/backup-service';
 import { MIN_PASSPHRASE } from '@/services/backup/envelope';
-import { useTheme } from '@/theme/theme-provider';
 import { useOptionalProfiles } from '@/database/profiles-context';
 import { Space } from '@/theme/tokens';
 
@@ -38,35 +37,6 @@ export default function DataSettingsScreen() {
   );
 }
 
-function Toggle({
-  label,
-  hint,
-  value,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.toggle}>
-      <View style={styles.flex}>
-        <AppText variant="bodyStrong">{label}</AppText>
-        {hint ? <AppText variant="caption">{hint}</AppText> : null}
-      </View>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: colors.accent, false: colors.border }}
-        thumbColor={colors.surface}
-      />
-    </View>
-  );
-}
-
 function BackupCard() {
   const usage = useStorageUsage();
   const backup = useCreateBackup();
@@ -88,13 +58,13 @@ function BackupCard() {
         Profile, goals, food diary, foods you created, workouts, weight, measurements, reminders and preferences — saved as one
         file in a folder you choose (Downloads, Google Drive…).
       </AppText>
-      <Toggle
+      <ToggleRow
         label="Include meal photos"
         hint={usage.data ? `${usage.data.photoCount} photos · ${formatBytes(usage.data.photoBytes)}` : undefined}
         value={photos}
         onChange={setPhotos}
       />
-      <Toggle
+      <ToggleRow
         label="Encrypt with a passphrase"
         hint="Recommended if you keep the file in the cloud."
         value={encrypt}
@@ -276,6 +246,5 @@ function EraseCard() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { gap: Space.md },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
 });

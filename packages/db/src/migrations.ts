@@ -50,5 +50,18 @@ export const migrations: readonly Migration[] = [
       "CREATE INDEX `workouts_date_idx` ON `workouts` (`local_date`);",
       "CREATE INDEX `workouts_started_idx` ON `workouts` (`started_at`);"
     ]
+  },
+  {
+    "tag": "0001_water_logs",
+    "statements": [
+      "CREATE TABLE `water_logs` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`local_date` text NOT NULL,\n\t`logged_at` integer NOT NULL,\n\t`amount_ml` integer NOT NULL,\n\t`created_at` integer DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)) NOT NULL\n);",
+      "CREATE INDEX `water_logs_date_idx` ON `water_logs` (`local_date`);"
+    ]
+  },
+  {
+    "tag": "0002_workout_routes",
+    "statements": [
+      "CREATE TABLE `workout_routes` (\n\t`workout_id` text PRIMARY KEY NOT NULL,\n\t`points` text NOT NULL,\n\t`point_count` integer NOT NULL,\n\t`created_at` integer DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)) NOT NULL,\n\tFOREIGN KEY (`workout_id`) REFERENCES `workouts`(`id`) ON UPDATE no action ON DELETE cascade\n);"
+    ]
   }
 ];

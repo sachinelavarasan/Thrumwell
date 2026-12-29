@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { itemFromFood, seedFoodId, type MealType } from '@thrumwell/db';
 import { suggestPlan } from '@thrumwell/nutrition-core';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import type { ReactTestInstance } from 'react-test-renderer';
 
 import FoodTab from '@/app/(tabs)/food';
 import FoodDetailScreen from '@/app/food/[foodId]';
@@ -10,7 +11,8 @@ import CustomFoodScreen from '@/app/food/custom';
 import EditLogItemScreen from '@/app/food/item/[itemId]';
 import SaveMealScreen from '@/app/food/save-meal';
 import TemplateScreen from '@/app/food/template/[templateId]';
-import { eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
+import { mealTime } from '@/features/food/diary';
+import { dateLabel, eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
 
 import { createTestDatabase, createWrapper } from './render';
 
@@ -144,6 +146,86 @@ describe('food diary', () => {
     expect(await screen.findByText('Breakfast copied to today.')).toBeTruthy();
     expect(meal(handle, 'breakfast').totals.calories).toBe(logged.calories);
     expect(meal(handle, 'breakfast', yesterday).totals.calories).toBe(logged.calories);
+  });
+});
+
+describe('diary layout', () => {
+  it('shows calories by meal and what is left of each macro', async () => {
+    const handle = onboardedDb();
+    const b = logSeed(handle, 'idli', 3, 'piece', 'breakfast');
+    const l = logSeed(handle, 'dal-toor', 1, 'bowl', 'lunch');
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/food', wrapper: Wrapper });
+
+    expect(await screen.findByLabelText(`Calories by meal: Breakfast ${b.calories}, Lunch ${l.calories}`)).toBeTruthy();
+    const goal = handle.repositories.profile.getGoal()!;
+    const protein = Math.round(handle.repositories.diary.day(todayLocal()).totals.proteinG);
+    expect(screen.getByLabelText(`Protein ${protein} g, ${goal.proteinTargetG - protein} g left`)).toBeTruthy();
+  });
+
+  it('says how far over target the day is', async () => {
+    const handle = onboardedDb();
+    const item = logSeed(handle, 'chicken-biryani', 6, 'plate', 'dinner');
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/food', wrapper: Wrapper });
+    const over = item.calories - handle.repositories.profile.getGoal()!.calorieTarget;
+    expect(await screen.findByText(`${over.toLocaleString('en-US')} kcal over`)).toBeTruthy();
+  });
+
+  it('shows the last seven days in the strip, ending today', async () => {
+    const { Wrapper } = createWrapper();
+    renderRouter(routes, { initialUrl: '/food', wrapper: Wrapper });
+    const today = todayLocal();
+    const labels = (await screen.findAllByRole('button', { name: /, nothing logged$/ })).map((b: ReactTestInstance) => b.props.accessibilityLabel);
+    expect(labels).toEqual([6, 5, 4, 3, 2, 1, 0].map((n) => `${dateLabel(shiftDate(today, -n), today)}, nothing logged`));
+  });
+
+  it('opens a day from the week strip and refreshes it after a change', async () => {
+    const handle = onboardedDb();
+    // A full week back, so every day in the strip is in the past.
+    const past = shiftDate(todayLocal(), -7);
+    const logged = logSeed(handle, 'idli', 2, 'piece', 'breakfast', past);
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: `/food?date=${past}`, wrapper: Wrapper });
+
+    const day = await screen.findByRole('button', { name: `${dateLabel(past)}, ${logged.calories} kcal` });
+    expect(day.props.accessibilityState).toMatchObject({ selected: true });
+    const others = screen.getAllByRole('button', { name: /, nothing logged$/ });
+    expect(others).toHaveLength(6);
+    fireEvent.press(others[0]!);
+    await waitFor(() => expect(screen.queryByText('Idli')).toBeNull());
+
+    fireEvent.press(screen.getByRole('button', { name: `${dateLabel(past)}, ${logged.calories} kcal` }));
+    fireEvent.press(await screen.findByText('Idli'));
+    fireEvent.press(await screen.findByRole('button', { name: 'Delete entry' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /, nothing logged$/ })).toHaveLength(7));
+  });
+
+  it('shows the meal photo, and the icon again if the file is gone', async () => {
+    const handle = onboardedDb();
+    const item = itemFromFood(handle.repositories.foods.get(seedFoodId('idli'))!, 2, 'piece');
+    handle.repositories.diary.addEntry({
+      localDate: todayLocal(), eatenAt: Date.now(), mealType: 'lunch', source: 'ai', photoPath: 'file:///meal.jpg', items: [item],
+    });
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/food', wrapper: Wrapper });
+
+    expect(await screen.findByText('Estimated from your photo. Tap a food to adjust it.')).toBeTruthy();
+    fireEvent(screen.getByLabelText('Photo of lunch'), 'error', { nativeEvent: { error: 'missing' } });
+    await waitFor(() => expect(screen.queryByLabelText('Photo of lunch')).toBeNull());
+    expect(screen.getByText('Idli')).toBeTruthy();
+  });
+
+  it('only shows a time for meals logged on the day itself', () => {
+    const { diary } = onboardedDb().repositories;
+    const summary = (localDate: string, createdAt: number) => {
+      const base = diary.day(localDate).meals[0]!;
+      return { ...base, logs: [{ localDate, createdAt, eatenAt: new Date(2026, 11, 19, 8, 20).getTime() }] } as unknown as typeof base;
+    };
+    const day = new Date(2026, 11, 19, 8, 20).getTime();
+    expect(mealTime(summary('2026-12-19', day))).toMatch(/^8:20\sAM$/);
+    expect(mealTime(summary('2026-12-19', day + 2 * 86_400_000))).toBeNull();
   });
 });
 

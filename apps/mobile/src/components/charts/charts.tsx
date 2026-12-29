@@ -181,6 +181,7 @@ export function LineChart({
   unit,
   target,
   targetColor = 'gold',
+  readings,
 }: {
   data: readonly ChartPoint[];
   color?: ColorToken;
@@ -189,11 +190,14 @@ export function LineChart({
   unit?: string;
   target?: number | null;
   targetColor?: ColorToken;
+  /** Raw values behind a smoothed line, one per `data` point: drawn as quiet dots. */
+  readings?: readonly number[];
 }) {
   const { colors, common } = useAxisStyle();
   const { width, onLayout } = useWidth();
   const plot = Math.max(0, width - Y_LABEL_WIDTH - 8);
   const values = data.map((d) => d.value);
+  if (readings) values.push(...readings);
   if (target != null && target > 0) values.push(target);
   const range = values.length ? niceRange(values) : { offset: 0, max: 1 };
   const labels = thinLabels(data);
@@ -227,7 +231,18 @@ export function LineChart({
           endOpacity={0}
           dataPointsColor={colors[color]}
           dataPointsRadius={3.5}
-          hideDataPoints={data.length > 16}
+          hideDataPoints1={!!readings || data.length > 16}
+          {...(readings
+            ? {
+                data2: readings.map((value) => ({ value })),
+                color2: 'transparent',
+                thickness2: 0,
+                startOpacity2: 0,
+                endOpacity2: 0,
+                dataPointsColor2: colors.textTertiary,
+                dataPointsRadius2: 2.5,
+              }
+            : {})}
           formatYLabel={(l) => String(Math.round(Number(l) * 10) / 10)}
           showReferenceLine1={target != null && target > 0}
           referenceLine1Position={target ?? 0}

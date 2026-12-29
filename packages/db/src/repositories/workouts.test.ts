@@ -1,10 +1,13 @@
 import { estimateCardioCalories, estimateStrengthCalories } from '@thrumwell/nutrition-core';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { appSettings, exercises, workoutSets } from '../schema.js';
+import { appSettings, exercises, workoutRoutes, workoutSets } from '../schema.js';
 import { SEED_CARDIO, SEED_STRENGTH } from '../seed/exercises.js';
 import { seedExerciseDatabase, seedExerciseId } from '../seed/seed.js';
-import { openMigratedDb } from '../test/memory-db.js';
+import { createBackup, restoreBackup } from '../backup.js';
+import { migrations } from '../migrations.js';
+import { migrate } from '../migrator.js';
+import { openMemoryDb, openMigratedDb } from '../test/memory-db.js';
 import { DuplicateExerciseError } from './exercises.js';
 import { createRepositories } from './index.js';
 import { weekStartOf, WorkoutValidationError } from './workouts.js';
@@ -137,6 +140,60 @@ describe('workout repository', () => {
     const manual = workouts.createCardio(input);
     workouts.updateCardio(manual, { ...input, durationMin: 20 });
     expect(workouts.get(manual)).toMatchObject({ source: 'manual', durationMin: 20 });
+  });
+
+  it('stores the GPS route of a tracked session, simplified, and deletes it with the workout', () => {
+    const { db, workouts } = setup();
+    const t0 = at(5);
+    const input = { startedAt: t0, exerciseId: RUN, intensity: 'moderate' as const, durationMin: 5, distanceKm: 0.5, bodyweightKg: 70 };
+    // A straight line north (many points), a pause, then a short leg east.
+    const north = Array.from({ length: 50 }, (_, i) => ({ lat: 13 + i * 0.0001, lon: 80, t: t0 + i * 4000 }));
+    const east = [0, 1, 2].map((i) => ({ lat: 13.0049, lon: 80.001 + i * 0.0005, t: t0 + 300_000 + i * 4000 }));
+    const id = workouts.createCardio(input, 'tracked', [north, [], east]);
+    const route = workouts.route(id)!;
+    expect(route).toHaveLength(2);
+    // The straight leg collapses to its two ends; the times survive to the second.
+    expect(route[0]).toEqual([
+      { lat: 13, lon: 80, t: t0 },
+      { lat: 13.0049, lon: 80, t: t0 + 196_000 },
+    ]);
+    expect(route[1]).toHaveLength(2);
+    workouts.delete(id);
+    expect(workouts.route(id)).toBeNull();
+    expect(db.select().from(workoutRoutes).all()).toHaveLength(0);
+  });
+
+  it('upgrades a database from before routes without touching its workouts', () => {
+    const { db } = openMemoryDb();
+    migrate(db, migrations.slice(0, 2));
+    seedExerciseDatabase(db);
+    const before = createRepositories(db).workouts;
+    const input = { startedAt: at(7), exerciseId: RUN, intensity: 'moderate' as const, durationMin: 20, distanceKm: 3, bodyweightKg: 70 };
+    const old = before.createCardio(input, 'tracked');
+    expect(migrate(db, migrations).applied).toEqual(['0002_workout_routes']);
+    const repos = createRepositories(db).workouts;
+    expect(repos.get(old)).toMatchObject({ source: 'tracked', durationMin: 20 });
+    expect(repos.route(old)).toBeNull();
+  });
+
+  it('carries the route through a backup and restore', () => {
+    const { db, workouts } = setup();
+    const t0 = at(8);
+    const input = { startedAt: t0, exerciseId: RUN, intensity: 'moderate' as const, durationMin: 3, distanceKm: 0.3, bodyweightKg: 70 };
+    const id = workouts.createCardio(input, 'tracked', [[{ lat: 13, lon: 80, t: t0 }, { lat: 13.002, lon: 80.001, t: t0 + 60_000 }]]);
+    const backup = createBackup(db, { schemaVersion: 1 });
+    const other = setup();
+    expect(restoreBackup(other.db, backup, 'replace')).toMatchObject({ failed: 0 });
+    expect(other.workouts.route(id)).toEqual(workouts.route(id));
+  });
+
+  it('keeps no route for manual cardio or a route with under two points', () => {
+    const { workouts } = setup();
+    const input = { startedAt: at(6), exerciseId: RUN, intensity: 'light' as const, durationMin: 10, bodyweightKg: 70 };
+    const p = { lat: 13, lon: 80, t: at(6) };
+    expect(workouts.route(workouts.createCardio(input, 'manual', [[p, { ...p, lat: 13.01 }]]))).toBeNull();
+    expect(workouts.route(workouts.createCardio(input, 'tracked', [[p]]))).toBeNull();
+    expect(workouts.route(workouts.createCardio(input, 'tracked'))).toBeNull();
   });
 
   it('saves cardio with distance, intensity and heart rate', () => {

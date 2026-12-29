@@ -21,6 +21,9 @@ import { clearAllReminders } from '@/services/notifications/reminders';
 import { useAppFonts } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
+/** Screens for adding or recording something rise from below; going deeper slides in from the side. */
+const RISE = { animation: 'slide_from_bottom' } as const;
+
 void SplashScreen.preventAutoHideAsync();
 startConnectivityMonitor();
 
@@ -81,35 +84,37 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
       {onboarded.data === true ? <AppTasks /> : null}
       {resolved ? (
         <LiveTrackingProvider>
-          <Stack screenOptions={{ headerShown: false }}>
+          <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right' }}>
             {/* Onboarding until a profile + goal exist; then the app. */}
             <Stack.Protected guard={onboarded.data === true}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="settings/profile" />
               <Stack.Screen name="settings/goals" />
-              <Stack.Screen name="food/add" />
+              <Stack.Screen name="settings/units" />
+              <Stack.Screen name="food/add" options={RISE} />
               <Stack.Screen name="food/[foodId]" />
               <Stack.Screen name="food/custom" />
               <Stack.Screen name="food/item/[itemId]" />
               <Stack.Screen name="food/template/[templateId]" />
               <Stack.Screen name="food/save-meal" />
-              <Stack.Screen name="weight/log" />
-              <Stack.Screen name="analyze/index" />
+              <Stack.Screen name="weight/log" options={RISE} />
+              <Stack.Screen name="analyze/index" options={RISE} />
               <Stack.Screen name="analyze/barcode" />
               <Stack.Screen name="analyze/review/[analysisId]" />
               <Stack.Screen name="food/product/[productId]" />
               <Stack.Screen name="food/product/edit" />
               <Stack.Screen name="settings/ai" />
-              <Stack.Screen name="workout/new" />
-              <Stack.Screen name="track" />
+              <Stack.Screen name="workout/new" options={RISE} />
+              <Stack.Screen name="track" options={RISE} />
               <Stack.Screen name="workout/strength" />
               <Stack.Screen name="workout/cardio" />
+              <Stack.Screen name="workout/history" />
               <Stack.Screen name="workout/[workoutId]" />
               <Stack.Screen name="exercise/index" />
               <Stack.Screen name="exercise/[exerciseId]" />
               <Stack.Screen name="weight/history" />
               <Stack.Screen name="measurements/index" />
-              <Stack.Screen name="measurements/log" />
+              <Stack.Screen name="measurements/log" options={RISE} />
               <Stack.Screen name="reports/day" />
               <Stack.Screen name="reports/week" />
               <Stack.Screen name="reports/month" />

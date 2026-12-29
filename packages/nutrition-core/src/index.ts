@@ -14,3 +14,5 @@ export * from './cardio.js';
 export * from './records.js';
 export * from './body.js';
 export * from './reports.js';
+export * from './day-targets.js';
+export * from './insights.js';

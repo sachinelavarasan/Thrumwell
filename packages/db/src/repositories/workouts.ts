@@ -15,7 +15,8 @@ import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { toLocalDate } from '../dates.js';
 import { newId } from '../ids.js';
-import { type CardioIntensity, exercises, workouts, workoutSets } from '../schema.js';
+import { decodeRoute, encodeRoute, prepareRoute, type Route, routePointCount } from '../route.js';
+import { type CardioIntensity, exercises, workoutRoutes, workouts, workoutSets } from '../schema.js';
 import type { ExerciseRecord } from './exercises.js';
 
 export type WorkoutRecord = typeof workouts.$inferSelect;
@@ -219,6 +220,7 @@ export function createWorkoutRepository(db: Db) {
     prepared: ReturnType<typeof prepareStrength> | ReturnType<typeof prepareCardio>,
     id: string | null,
     source: 'manual' | 'tracked' = 'manual',
+    route?: Route,
   ): string {
     const now = Date.now();
     const workoutId = id ?? newId();
@@ -234,6 +236,16 @@ export function createWorkoutRepository(db: Db) {
         tx.insert(workouts).values({ id: workoutId, ...prepared.workout, source, createdAt: now, updatedAt: now }).run();
       }
       for (const r of prepared.rows) tx.insert(workoutSets).values({ id: newId(), workoutId, ...r }).run();
+      // Only a new tracked session carries a route; it's measured, so it's never edited.
+      if (!id && source === 'tracked' && route) {
+        const clean = prepareRoute(route);
+        const count = routePointCount(clean);
+        if (count >= 2) {
+          tx.insert(workoutRoutes)
+            .values({ workoutId, points: encodeRoute(clean, prepared.workout.startedAt), pointCount: count, createdAt: now })
+            .run();
+        }
+      }
     });
     return workoutId;
   }
@@ -306,8 +318,9 @@ export function createWorkoutRepository(db: Db) {
   return {
     createStrength: (input: StrengthWorkoutInput): string => save(prepareStrength(db, input), null),
     /** `tracked` for a session measured live with GPS; it can't be edited afterwards. */
-    createCardio: (input: CardioWorkoutInput, source: 'manual' | 'tracked' = 'manual'): string =>
-      save(prepareCardio(db, input), null, source),
+    /** `route`: GPS segments of a tracked session (ignored for manual entries). */
+    createCardio: (input: CardioWorkoutInput, source: 'manual' | 'tracked' = 'manual', route?: Route): string =>
+      save(prepareCardio(db, input), null, source, route),
     updateStrength: (id: string, input: StrengthWorkoutInput): void => void save(prepareStrength(db, input), id),
     updateCardio: (id: string, input: CardioWorkoutInput): void => void save(prepareCardio(db, input), id),
 
@@ -338,6 +351,19 @@ export function createWorkoutRepository(db: Db) {
         b.sets.push(set);
       }
       return { ...w, blocks };
+    },
+
+    /** The GPS route of a tracked workout, or null when it has none. */
+    route(id: string): Route | null {
+      const row = db
+        .select({ points: workoutRoutes.points, startedAt: workouts.startedAt })
+        .from(workoutRoutes)
+        .innerJoin(workouts, eq(workouts.id, workoutRoutes.workoutId))
+        .where(eq(workoutRoutes.workoutId, id))
+        .get();
+      if (!row) return null;
+      const route = decodeRoute(row.points, row.startedAt);
+      return routePointCount(route) >= 2 ? route : null;
     },
 
     byDate: (localDate: string): WorkoutSummary[] =>

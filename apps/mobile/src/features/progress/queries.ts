@@ -10,6 +10,8 @@ import { profileKeys } from '@/features/profile/queries';
  * through the shared roots below.
  */
 export const progressKeys = {
+  /** Under the workouts root, so saving or deleting a workout refreshes it. */
+  milestones: ['workouts', 'milestones'] as const,
   body: ['body'] as const,
   weighIns: (from: string, to: string) => ['body', 'weigh-ins', from, to] as const,
   weighIn: (id: string) => ['body', 'weigh-in', id] as const,
@@ -39,6 +41,11 @@ export function useMeasurements() {
 export function useMeasurement(id: string) {
   const { body } = useRepositories();
   return useQuery({ queryKey: progressKeys.measurement(id), queryFn: () => body.getMeasurement(id) });
+}
+
+export function useWorkoutMilestones() {
+  const { reports } = useRepositories();
+  return useQuery({ queryKey: progressKeys.milestones, queryFn: () => reports.milestones() });
 }
 
 /** Report rows. Not cached across edits: staleTime 0 so returning to a report refreshes it. */

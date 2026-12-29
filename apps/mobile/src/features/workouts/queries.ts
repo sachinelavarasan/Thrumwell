@@ -1,4 +1,4 @@
-import type { CardioWorkoutInput, ExerciseKind, StrengthWorkoutInput } from '@thrumwell/db';
+import type { CardioWorkoutInput, ExerciseKind, Route, StrengthWorkoutInput } from '@thrumwell/db';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useRepositories } from '@/database/context';
@@ -11,6 +11,7 @@ export const workoutKeys = {
   days: (from: string, to: string) => ['workouts', 'days', from, to] as const,
   weekly: (weeks: number, today: string, startsOn: 0 | 1) => ['workouts', 'weekly', weeks, today, startsOn] as const,
   recordsIn: (id: string) => ['workouts', 'records-in', id] as const,
+  route: (id: string) => ['workouts', 'route', id] as const,
   exercises: ['exercises'] as const,
   search: (q: string, kind?: ExerciseKind) => ['exercises', 'search', kind ?? 'all', q] as const,
   recentExercises: (kind?: ExerciseKind) => ['exercises', 'recent', kind ?? 'all'] as const,
@@ -24,6 +25,12 @@ export const workoutKeys = {
 export function useWorkout(id: string) {
   const { workouts } = useRepositories();
   return useQuery({ queryKey: workoutKeys.detail(id), queryFn: () => workouts.get(id) });
+}
+
+/** GPS route of a tracked walk or run; null when the workout has none. */
+export function useWorkoutRoute(id: string, enabled = true) {
+  const { workouts } = useRepositories();
+  return useQuery({ queryKey: workoutKeys.route(id), queryFn: () => workouts.route(id), enabled });
 }
 
 export function useWorkoutsOnDate(date: string) {
@@ -113,12 +120,12 @@ export function useSaveCardio() {
   const { workouts } = useRepositories();
   const invalidate = useInvalidateWorkouts();
   return useMutation({
-    mutationFn: async ({ id, input, tracked }: { id?: string; input: CardioWorkoutInput; tracked?: boolean }) => {
+    mutationFn: async ({ id, input, tracked, route }: { id?: string; input: CardioWorkoutInput; tracked?: boolean; route?: Route }) => {
       if (id) {
         workouts.updateCardio(id, input);
         return id;
       }
-      return workouts.createCardio(input, tracked ? 'tracked' : 'manual');
+      return workouts.createCardio(input, tracked ? 'tracked' : 'manual', route);
     },
     onSuccess: invalidate,
   });

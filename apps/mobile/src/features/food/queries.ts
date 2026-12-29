@@ -1,5 +1,5 @@
 import { itemFromFood, type CustomFoodInput, type FoodRecord, type MealType } from '@thrumwell/db';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useRepositories } from '@/database/context';
 
@@ -13,6 +13,8 @@ import { eatenAtFor } from './format';
 export const foodKeys = {
   diary: ['diary'] as const,
   day: (date: string) => ['diary', 'day', date] as const,
+  week: (from: string, to: string) => ['diary', 'week', from, to] as const,
+  streak: (today: string) => ['diary', 'streak', today] as const,
   item: (id: string) => ['diary', 'item', id] as const,
   food: ['food'] as const,
   search: (q: string) => ['food', 'search', q] as const,
@@ -39,9 +41,26 @@ export interface MealTarget {
 
 // ───────────────────────────── reads ─────────────────────────────
 
+/** Keeps the last day on screen while the next one loads, so the page updates in place instead of blinking. */
 export function useDay(localDate: string) {
   const { diary } = useRepositories();
-  return useQuery({ queryKey: foodKeys.day(localDate), queryFn: () => diary.day(localDate) });
+  return useQuery({ queryKey: foodKeys.day(localDate), queryFn: () => diary.day(localDate), placeholderData: keepPreviousData });
+}
+
+/** Calories per day for the diary's week strip; refreshed by every diary change. */
+export function useDiaryWeek(from: string, to: string) {
+  const { reports } = useRepositories();
+  return useQuery({
+    queryKey: foodKeys.week(from, to),
+    queryFn: () => reports.days(from, to).map(({ localDate, calories }) => ({ localDate, calories })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Consecutive days with food logged; refreshed by every diary change. */
+export function useLoggingStreak(today: string) {
+  const { diary } = useRepositories();
+  return useQuery({ queryKey: foodKeys.streak(today), queryFn: () => diary.loggingStreak(today) });
 }
 
 export function useLogItem(id: string) {

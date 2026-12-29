@@ -14,6 +14,7 @@ import { BarChart, LineChart } from '@/components/charts/charts';
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import { AppText, DateSelector, ErrorState, ListRow, LoadingState, ProgressBar, Surface } from '@/components/ui';
 import { todayLocal } from '@/features/food/format';
+import { calorieTargetFor } from '@/features/goals/day-targets';
 import { useGoal } from '@/features/profile/queries';
 import { ActivityStats, Card, MacroSplit, NutritionAverages, Stats, targetsOf } from '@/features/progress/components';
 import { formatBodyWeight, formatChange, percent, shortDate } from '@/features/progress/format';
@@ -60,6 +61,7 @@ export default function MonthlyReportScreen() {
           days={days.data!}
           weighIns={weighIns.data!}
           records={records.data!}
+          targetFor={calorieTargetFor(goal.data, settings.data)}
           goal={goal.data ?? null}
           unit={settings.data!.weightUnit}
         />
@@ -77,6 +79,7 @@ function MonthBody({
   records,
   goal,
   unit,
+  targetFor,
 }: {
   from: string;
   to: string;
@@ -86,9 +89,11 @@ function MonthBody({
   records: { workoutId: string; localDate: string; exerciseName: string; records: PersonalRecord[] }[];
   goal: Goal | null;
   unit: WeightUnit;
+  /** Set when workout and rest days have different targets. */
+  targetFor?: (localDate: string) => number;
 }) {
   const targets = targetsOf(goal);
-  const s = summarizePeriod({ from, to, today, days, targets, weighIns });
+  const s = summarizePeriod({ from, to, today, days, targets, calorieTargetFor: targetFor, weighIns });
   const trend = weightTrend(weighIns);
   const inMonth = trend.map((t, i) => ({ ...t, localDate: weighIns[i]!.localDate })).filter((t) => t.localDate >= from);
   const endKg = trend.length ? trend[trend.length - 1]!.trendKg : null;

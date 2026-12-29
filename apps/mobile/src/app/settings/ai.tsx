@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, InputField, LoadingState } from '@/components/ui';
+import { AppText, Button, InputField, LoadingState, Surface } from '@/components/ui';
 import { useSettings, useUpdateSetting } from '@/features/settings/use-settings';
 import { goBackOr } from '@/lib/navigation';
 import { resolveGatewayUrl } from '@/services/ai/gateway';
@@ -84,41 +84,43 @@ function AiSettingsForm({ initialUrl, initialToken }: { initialUrl: string; init
         Photo analysis uses Google Gemini through your Thrumwell AI gateway, so no API key is stored in the app. Everything else
         in Thrumwell works without it.
       </AppText>
-      <InputField
-        label="Gateway address"
-        value={url}
-        onChangeText={setUrl}
-        placeholder={buildDefault ?? 'https://your-gateway.example.com'}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-        error={urlError}
-        hint={buildDefault ? `Leave empty to use the default (${buildDefault}).` : 'Required for photo analysis.'}
-      />
-      <InputField
-        label="Access token (optional)"
-        value={token}
-        onChangeText={setToken}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
-        hint="Only if your gateway requires one (GATEWAY_TOKEN). Stored in the Android keystore."
-      />
-      <View style={styles.row}>
-        <View style={styles.flex}>
-          <Button
-            label="Test connection"
-            variant="secondary"
-            onPress={() => void test()}
-            loading={testing}
-            disabled={!effective || !!urlError}
-            fullWidth
-          />
+      <Surface style={styles.card}>
+        <InputField
+          label="Gateway address"
+          value={url}
+          onChangeText={setUrl}
+          placeholder={buildDefault ?? 'https://your-gateway.example.com'}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          error={urlError}
+          hint={buildDefault ? `Leave empty to use the default (${buildDefault}).` : 'Required for photo analysis.'}
+        />
+        <InputField
+          label="Access token (optional)"
+          value={token}
+          onChangeText={setToken}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          hint="Only if your gateway requires one (GATEWAY_TOKEN). Stored in the Android keystore."
+        />
+        <View style={styles.row}>
+          <View style={styles.flex}>
+            <Button
+              label="Test connection"
+              variant="secondary"
+              onPress={() => void test()}
+              loading={testing}
+              disabled={!effective || !!urlError}
+              fullWidth
+            />
+          </View>
+          <View style={styles.flex}>
+            <Button label="Save" onPress={() => void save()} loading={saving} disabled={!!urlError} fullWidth />
+          </View>
         </View>
-        <View style={styles.flex}>
-          <Button label="Save" onPress={() => void save()} loading={saving} disabled={!!urlError} fullWidth />
-        </View>
-      </View>
+      </Surface>
       {status ? (
         <AppText variant="bodySecondary" color={status.ok ? 'positive' : 'negative'} accessibilityLiveRegion="polite">
           {status.text}
@@ -128,7 +130,4 @@ function AiSettingsForm({ initialUrl, initialToken }: { initialUrl: string; init
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: Space.md },
-  flex: { flex: 1 },
-});
+const styles = StyleSheet.create({ card: { gap: Space.lg }, row: { flexDirection: 'row', gap: Space.md }, flex: { flex: 1 } });

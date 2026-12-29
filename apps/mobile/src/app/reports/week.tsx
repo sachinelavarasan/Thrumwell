@@ -7,6 +7,7 @@ import { BarChart } from '@/components/charts/charts';
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import { AppText, DateSelector, ErrorState, ListRow, LoadingState, Surface } from '@/components/ui';
 import { shiftDate, todayLocal } from '@/features/food/format';
+import { calorieTargetFor } from '@/features/goals/day-targets';
 import { useGoal } from '@/features/profile/queries';
 import { ActivityStats, Card, MacroSplit, NutritionAverages, Stats, targetsOf } from '@/features/progress/components';
 import { formatChange, weekday, weekLabel } from '@/features/progress/format';
@@ -53,6 +54,7 @@ export default function WeeklyReportScreen() {
           days={days.data!}
           weighIns={weighIns.data!}
           targets={targetsOf(goal.data)}
+          targetFor={calorieTargetFor(goal.data, settings.data)}
           unit={settings.data!.weightUnit}
         />
       )}
@@ -67,6 +69,7 @@ function WeekBody({
   days,
   weighIns,
   targets,
+  targetFor,
   unit,
 }: {
   start: string;
@@ -75,6 +78,8 @@ function WeekBody({
   days: DayData[];
   weighIns: BodyweightEntry[];
   targets: Targets | null;
+  /** Set when workout and rest days have different targets. */
+  targetFor?: (localDate: string) => number;
   unit: WeightUnit;
 }) {
   const s = summarizePeriod({
@@ -83,6 +88,7 @@ function WeekBody({
     today,
     days,
     targets,
+    calorieTargetFor: targetFor,
     weighIns,
   });
   const shown = days.filter((d) => d.localDate <= today);
@@ -122,8 +128,9 @@ function WeekBody({
           accessibilityLabel={`Calories by day: ${shown.map((d) => `${weekday(d.localDate)} ${d.calories}`).join(', ')}. Target ${targets?.calories ?? 'not set'}.`}
         />
         <AppText variant="caption">
-          Dashed line: your {targets?.calories.toLocaleString('en-US')} kcal target. “On target” means within 10% of it. Averages
-          count only days you logged.
+          Dashed line: your {targetFor ? 'average ' : ''}
+          {targets?.calories.toLocaleString('en-US')} kcal target. “On target” means within 10% of{' '}
+          {targetFor ? 'that day’s own workout or rest target' : 'it'}. Averages count only days you logged.
         </AppText>
       </Card>
 

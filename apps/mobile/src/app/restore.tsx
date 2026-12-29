@@ -28,9 +28,11 @@ const LABELS: Partial<Record<BackupTable, string>> = {
   exercises: 'Exercises you created',
   workouts: 'Workouts',
   workout_sets: 'Sets',
+  workout_routes: 'Walk & run routes',
   activity_logs: 'Daily activity',
   bodyweight_entries: 'Weigh-ins',
   body_measurements: 'Measurements',
+  water_logs: 'Water',
 };
 
 type Step =

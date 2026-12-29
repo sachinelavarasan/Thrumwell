@@ -2,6 +2,7 @@ import { BlurTargetView } from 'expo-blur';
 import { Tabs } from 'expo-router/js-tabs';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import {
   GlassTabBar,
@@ -27,6 +28,7 @@ const TABS: Record<string, TabMeta> = {
  */
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
   const space = useGlassTabBarSpace();
   const target = useRef<View>(null);
   const [nav, setNav] = useState<TabBarNav | null>(null);
@@ -35,7 +37,7 @@ export default function TabsLayout() {
     <TabBarInsetContext.Provider value={space}>
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         <BlurTargetView ref={target} style={styles.root}>
-          <Tabs tabBar={(props) => <TabBarBridge {...props} onChange={setNav} />} screenOptions={{ headerShown: false }}>
+          <Tabs tabBar={(props) => <TabBarBridge {...props} onChange={setNav} />} screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'fade', sceneStyle: { backgroundColor: colors.background } }}>
             {Object.entries(TABS).map(([name, t]) => (
               <Tabs.Screen key={name} name={name} options={{ title: t.title }} />
             ))}

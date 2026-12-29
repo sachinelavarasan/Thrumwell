@@ -98,6 +98,8 @@ export function summarizePeriod(input: {
   today: string;
   days: readonly DayData[];
   targets: Targets | null;
+  /** Calorie target of one day, when days differ (workout / rest). Defaults to `targets.calories`. */
+  calorieTargetFor?: (localDate: string) => number;
   weighIns?: readonly (TrendInput & { localDate: string })[];
 }): PeriodSummary {
   const { from, to, today, targets } = input;
@@ -122,7 +124,7 @@ export function summarizePeriod(input: {
     daysLogged: logged.length,
     loggingConsistency: elapsed ? logged.length / elapsed : 0,
     average,
-    daysOnTarget: targets ? logged.filter((d) => isOnTarget(d.calories, targets.calories)).length : 0,
+    daysOnTarget: targets ? logged.filter((d) => isOnTarget(d.calories, input.calorieTargetFor?.(d.localDate) ?? targets.calories)).length : 0,
     totalCalories: Math.round(sum(days, 'calories')),
     totalBurnedKcal: Math.round(days.reduce((n, d) => n + d.burnedKcal, 0)),
     workouts: days.reduce((n, d) => n + d.workouts, 0),

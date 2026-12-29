@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 
 import { useDatabase, useRepositories } from '@/database/context';
+import { settingsKeys } from '@/features/settings/use-settings';
 import {
   applyRestore,
   backupFileName,
@@ -25,7 +26,8 @@ export function useStorageUsage() {
 }
 
 export function useCreateBackup() {
-  const { db, schemaVersion } = useDatabase();
+  const { db, schemaVersion, repositories } = useDatabase();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (opts: { includePhotos: boolean; passphrase?: string }) => {
       const encrypted = !!opts.passphrase;
@@ -42,6 +44,11 @@ export function useCreateBackup() {
           },
         },
       ]).then(([name]) => name!);
+    },
+    // Only after the file is written: Profile shows this as the last backup.
+    onSuccess: () => {
+      repositories.settings.set('lastBackupAt', Date.now());
+      return qc.invalidateQueries({ queryKey: settingsKeys.all });
     },
   });
 }

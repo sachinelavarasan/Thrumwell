@@ -94,6 +94,40 @@ describe('Progress tab', () => {
     expect(await screen.findByText(weekLabel(weekStartOf(today)))).toBeTruthy();
   });
 
+  it('shows a pattern, measurement changes and milestones from real data', async () => {
+    const h = onboardedDb();
+    // Eight finished days: workout days have more food, so more protein.
+    for (let ago = 1; ago <= 8; ago++) {
+      const date = shiftDate(today, -ago);
+      eat(h, date, 'idli', ago % 2 ? 6 : 3);
+      if (ago % 2) {
+        h.repositories.workouts.createCardio({
+          startedAt: eatenAtFor(date),
+          exerciseId: seedExerciseId('running'),
+          intensity: 'moderate',
+          durationMin: 30,
+          distanceKm: ago === 3 ? 5.2 : 3,
+          bodyweightKg: 80,
+        });
+      }
+    }
+    h.repositories.body.saveMeasurement({ waistCm: 87, measuredAt: eatenAtFor(shiftDate(today, -30)) });
+    h.repositories.body.saveMeasurement({ waistCm: 84, hipCm: 98, measuredAt: eatenAtFor(shiftDate(today, -1)) });
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: '/progress', wrapper: Wrapper });
+
+    expect(await screen.findByText('Protein is lower on rest days')).toBeTruthy();
+    expect(screen.getByText('Rest days · 4 days')).toBeTruthy();
+    expect(screen.getByText('−3 cm')).toBeTruthy();
+    expect(screen.getByText('98 cm')).toBeTruthy();
+    expect(await screen.findByLabelText('Longest run: 5.2 km')).toBeTruthy();
+    expect(screen.getByLabelText('Workouts done: 4')).toBeTruthy();
+    expect(screen.getByLabelText('Logged in a row: 8 days')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('All measurements'));
+    expect(await screen.findByLabelText('Waist 84 cm, −3 cm')).toBeTruthy();
+  });
+
   it('is honest when empty', async () => {
     const h = createTestDatabase();
     const plan = suggestPlan({ ...body, weightKg: 80, goalType: 'maintain' });
@@ -107,6 +141,9 @@ describe('Progress tab', () => {
     renderRouter(routes, { initialUrl: '/progress', wrapper: Wrapper });
     expect(await screen.findByText('No weigh-ins yet. Log one to start your trend.')).toBeTruthy();
     expect(screen.getByText(/Track waist, hip/)).toBeTruthy();
+    expect(screen.queryByText('Milestones')).toBeNull();
+    expect(screen.queryByText('A pattern in your log')).toBeNull();
+    expect(screen.queryByText(/target on average/)).toBeNull();
     layoutCharts();
   });
 });

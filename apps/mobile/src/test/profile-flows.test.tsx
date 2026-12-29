@@ -1,9 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 import { bodyweightEntries } from '@thrumwell/db';
-import { suggestPlan } from '@thrumwell/nutrition-core';
+import { dayTypeTargets, suggestPlan } from '@thrumwell/nutrition-core';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 
+import TodayTab from '@/app/(tabs)/index';
+import FoodTab from '@/app/(tabs)/food';
 import ProfileTab from '@/app/(tabs)/profile';
 import OnboardingLayout from '@/app/onboarding/_layout';
 import BodyStep from '@/app/onboarding/body';
@@ -11,6 +13,9 @@ import GoalStep from '@/app/onboarding/goal';
 import WelcomeScreen from '@/app/onboarding/index';
 import TargetsStep from '@/app/onboarding/targets';
 import EditGoalScreen from '@/app/settings/goals';
+
+import { shiftDate, todayLocal } from '@/features/food/format';
+import { weekdayOf } from '@/features/goals/day-targets';
 
 import { createTestDatabase, createWrapper } from './render';
 
@@ -167,8 +172,84 @@ describe('profile tab', () => {
 
     expect(await screen.findByText('Ravi')).toBeTruthy();
     expect(screen.getByText('Male · 30 years · 180 cm · 80 kg')).toBeTruthy();
-    expect(screen.getByText(`${fixturePlan().calorieTarget.toLocaleString()} kcal a day`)).toBeTruthy();
+    expect(screen.getByLabelText(`${fixturePlan().calorieTarget.toLocaleString()} kcal a day`)).toBeTruthy();
+    expect(screen.getByLabelText(`Protein target: ${fixturePlan().proteinTargetG} g`)).toBeTruthy();
+    expect(screen.queryByLabelText('Day type')).toBeNull();
 
     expect(screen.queryByLabelText('Theme')).toBeNull();
+  });
+
+  it('shows what is saved and set up, and when the last backup was', async () => {
+    const handle = seedOnboarded();
+    const { Wrapper, queryClient } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/profile', wrapper: Wrapper });
+
+    expect(await screen.findByRole('button', { name: 'Losing weight, 6 kg to go, Start 80 kg, Now 80 kg, Goal 74 kg' })).toBeTruthy();
+    expect(await screen.findByText('No backup saved from this phone yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Steps a day: No goal' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Water a day: No goal' })).toBeTruthy();
+
+    handle.repositories.settings.set('lastBackupAt', Date.now());
+    handle.repositories.settings.set('dailyStepsGoal', 9000);
+    handle.repositories.reminders.set('water', { enabled: true });
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText('Backed up: Today')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Steps a day: 9,000' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reminders: 1 on' })).toBeTruthy();
+  });
+
+  it('places you between start and goal by the weight trend, not the last reading', async () => {
+    const handle = seedOnboarded();
+    handle.repositories.body.logWeight({ weightKg: 77, measuredAt: Date.now() + 1000 });
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/profile', wrapper: Wrapper });
+    // One lighter reading minutes later barely moves the trend.
+    expect(await screen.findByText('Male · 30 years · 180 cm · 77 kg')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Now 79\.9 kg/ })).toBeTruthy();
+  });
+
+  it('turns on workout-day targets and remembers the days', async () => {
+    const handle = seedOnboarded();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/profile', wrapper: Wrapper });
+
+    fireEvent(await screen.findByLabelText('Match my workouts'), 'valueChange', true);
+    expect(await screen.findByText('Pick the days you usually train.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('checkbox', { name: 'Wednesday' }));
+    // Straight after, before the screen has refreshed: neither tap may be lost.
+    fireEvent.press(screen.getByRole('checkbox', { name: 'Monday' }));
+    await waitFor(() => expect(handle.repositories.settings.get('trainingDays')).toEqual([1, 3]));
+
+    const types = dayTypeTargets(fixturePlan(), 2)!;
+    const kcal = (t: typeof types.rest, days: string) => `${t.calorieTarget.toLocaleString()} kcal on ${days} days`;
+    fireEvent.press(await screen.findByRole('radio', { name: 'Workout day' }));
+    expect(await screen.findByLabelText(kcal(types.workout, 'workout'))).toBeTruthy();
+    expect(screen.getByLabelText(`Carbs target: ${types.workout.carbsTargetG} g`)).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Rest day' }));
+    expect(await screen.findByLabelText(kcal(types.rest, 'rest'))).toBeTruthy();
+    expect(screen.getByLabelText(`Carbs target: ${types.rest.carbsTargetG} g`)).toBeTruthy();
+    // The saved target itself is untouched.
+    expect(handle.repositories.profile.getGoal()!.calorieTarget).toBe(fixturePlan().calorieTarget);
+  });
+});
+
+describe('workout-day targets elsewhere', () => {
+  it.each(['/', '/food'])('%s follows the type of the selected day', async (url) => {
+    const handle = seedOnboarded();
+    const today = todayLocal();
+    handle.repositories.settings.set('matchWorkoutDays', true);
+    handle.repositories.settings.set('trainingDays', [weekdayOf(today)]);
+    const { Wrapper } = createWrapper(handle);
+    renderRouter({ '(tabs)/index': TodayTab, '(tabs)/food': FoodTab }, { initialUrl: url, wrapper: Wrapper });
+
+    const types = dayTypeTargets(fixturePlan(), 1)!;
+    const eaten = (t: number) => (url === '/' ? `${t.toLocaleString('en-US')} kilocalories left` : `Eaten 0 of ${t} kilocalories`);
+    expect(await screen.findByLabelText(eaten(types.workout.calorieTarget))).toBeTruthy();
+    if (url === '/') expect(screen.getByText('Workout day target')).toBeTruthy();
+
+    expect(weekdayOf(shiftDate(today, -1))).not.toBe(weekdayOf(today));
+    fireEvent.press(screen.getByRole('button', { name: 'Previous day' }));
+    expect(await screen.findByLabelText(eaten(types.rest.calorieTarget))).toBeTruthy();
+    if (url === '/') expect(screen.getByText('Rest day target')).toBeTruthy();
   });
 });

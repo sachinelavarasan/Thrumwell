@@ -4,12 +4,14 @@ import { suggestPlan, weightFromKg, weightToKg, type Plan } from '@thrumwell/nut
 import { goBackOr } from '@/lib/navigation';
 import { useEffect, useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ErrorState, LoadingState } from '@/components/ui';
+import { AppText, Button, ErrorState, LoadingState, Surface } from '@/components/ui';
+import { ActiveEnergyGoalSection, DistanceGoalSection } from '@/features/goals/activity-goals';
 import { GoalFields } from '@/features/goals/goal-fields';
 import { StepsGoalSection } from '@/features/goals/steps-goal';
+import { WaterGoalSection } from '@/features/goals/water-goal';
 import { targetsSourceFor, targetsToInput } from '@/features/goals/targets';
 import { TargetsEditor } from '@/features/goals/targets-editor';
 import { useCurrentWeightKg, useGoal, useProfile, useSaveGoal } from '@/features/profile/queries';
@@ -29,11 +31,13 @@ function EditGoalForm({
   goal,
   weightKg,
   weightUnit,
+  matchWorkoutDays,
 }: {
   profile: Profile;
   goal: Goal;
   weightKg: number;
   weightUnit: WeightUnit;
+  matchWorkoutDays: boolean;
 }) {
   const save = useSaveGoal();
   const currentWeight = weightFromKg(weightKg, weightUnit);
@@ -88,16 +92,23 @@ function EditGoalForm({
 
   return (
     <>
-      <View style={styles.section}>
+      <Surface style={styles.section}>
         <AppText variant="h3">Goal</AppText>
         <GoalFields control={goalForm.control} weightUnit={weightUnit} currentWeight={currentWeight} />
-      </View>
-      <TargetsEditor
-        control={targetsForm.control}
-        suggested={plan}
-        source={source}
-        onUseSuggested={() => reset(targetsToInput(plan))}
-      />
+      </Surface>
+      {matchWorkoutDays ? (
+        <AppText variant="bodySecondary">
+          These are your average targets. Workout days get more carbs and rest days fewer; pick the days on Profile.
+        </AppText>
+      ) : null}
+      <Surface>
+        <TargetsEditor
+          control={targetsForm.control}
+          suggested={plan}
+          source={source}
+          onUseSuggested={() => reset(targetsToInput(plan))}
+        />
+      </Surface>
       {save.isError ? <ErrorState title="Couldn't save" message="Your goal was not changed." /> : null}
       <Button label="Save" onPress={submit} loading={save.isPending} fullWidth />
     </>
@@ -116,8 +127,25 @@ export default function EditGoalScreen() {
       <StackHeader title="Goal & targets" />
       {ready ? (
         <>
-          <EditGoalForm profile={profile.data!} goal={goal.data!} weightKg={weight.data!} weightUnit={settings.data!.weightUnit} />
-          <StepsGoalSection />
+          <EditGoalForm
+            profile={profile.data!}
+            goal={goal.data!}
+            weightKg={weight.data!}
+            weightUnit={settings.data!.weightUnit}
+            matchWorkoutDays={settings.data!.matchWorkoutDays}
+          />
+          <Surface>
+            <StepsGoalSection />
+          </Surface>
+          <Surface>
+            <DistanceGoalSection />
+          </Surface>
+          <Surface>
+            <ActiveEnergyGoalSection />
+          </Surface>
+          <Surface>
+            <WaterGoalSection />
+          </Surface>
         </>
       ) : (
         <LoadingState />
@@ -126,6 +154,4 @@ export default function EditGoalScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  section: { gap: Space.md },
-});
+const styles = StyleSheet.create({ section: { gap: Space.md } });

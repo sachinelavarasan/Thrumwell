@@ -30,6 +30,32 @@ describe('settings repository', () => {
     for (const bad of [500, 8000.5, 200000, -1]) expect(() => repo.set('dailyStepsGoal', bad)).toThrow(/Invalid value/);
   });
 
+  it('keeps a water goal only when 0 (no goal) or a sensible whole number of ml', () => {
+    const repo = createSettingsRepository(openMigratedDb().db);
+    expect(repo.get('dailyWaterGoalMl')).toBe(0);
+    repo.set('dailyWaterGoalMl', 2500);
+    expect(repo.get('dailyWaterGoalMl')).toBe(2500);
+    for (const bad of [100, 2500.5, 20000, -1]) expect(() => repo.set('dailyWaterGoalMl', bad)).toThrow(/Invalid value/);
+  });
+
+  it('keeps distance and active-energy goals only when 0 or sensible', () => {
+    const repo = createSettingsRepository(openMigratedDb().db);
+    expect([repo.get('dailyDistanceGoalKm'), repo.get('dailyActiveKcalGoal')]).toEqual([0, 0]);
+    repo.set('dailyDistanceGoalKm', 7.5);
+    repo.set('dailyActiveKcalGoal', 500);
+    expect([repo.get('dailyDistanceGoalKm'), repo.get('dailyActiveKcalGoal')]).toEqual([7.5, 500]);
+    for (const bad of [0.1, 500, -1, NaN]) expect(() => repo.set('dailyDistanceGoalKm', bad)).toThrow(/Invalid value/);
+    for (const bad of [10, 450.5, 9000, -1]) expect(() => repo.set('dailyActiveKcalGoal', bad)).toThrow(/Invalid value/);
+  });
+
+  it('keeps training days as distinct, ordered weekdays', () => {
+    const repo = createSettingsRepository(openMigratedDb().db);
+    expect(repo.get('trainingDays')).toEqual([]);
+    repo.set('trainingDays', [1, 3, 6]);
+    expect(repo.get('trainingDays')).toEqual([1, 3, 6]);
+    for (const bad of [[7], [1, 1], [3, 1], [1.5]]) expect(() => repo.set('trainingDays', bad)).toThrow(/Invalid value/);
+  });
+
   it('rejects invalid values', () => {
     const repo = createSettingsRepository(openMigratedDb().db);
     // @ts-expect-error — not a ThemePreference

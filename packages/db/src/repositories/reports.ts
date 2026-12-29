@@ -1,8 +1,8 @@
 import type { DayData } from '@thrumwell/nutrition-core';
-import { and, gte, lte, sql } from 'drizzle-orm';
+import { and, eq, gte, lte, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { toLocalDate } from '../dates.js';
-import { foodLogItems, foodLogs, workouts } from '../schema.js';
+import { exercises, foodLogItems, foodLogs, workouts, workoutSets } from '../schema.js';
 
 /** Every calendar date in [from, to] (inclusive), as YYYY-MM-DD. */
 export function datesBetween(from: string, to: string): string[] {
@@ -16,6 +16,13 @@ export function datesBetween(from: string, to: string): string[] {
   return out;
 }
 
+export interface WorkoutMilestones {
+  /** Every workout ever logged, tracked or imported. */
+  workouts: number;
+  /** Furthest single run (treadmill included); null when no run has a distance. */
+  longestRunKm: number | null;
+}
+
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
@@ -24,6 +31,17 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
  */
 export function createReportRepository(db: Db) {
   return {
+    milestones(): WorkoutMilestones {
+      const total = db.select({ n: sql<number>`count(*)` }).from(workouts).get();
+      const run = db
+        .select({ km: sql<number | null>`max(${workoutSets.distanceKm})` })
+        .from(workoutSets)
+        .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
+        .where(eq(exercises.metKey, 'running'))
+        .get();
+      return { workouts: total?.n ?? 0, longestRunKm: run?.km ? r1(run.km) : null };
+    },
+
     days(from: string, to: string): DayData[] {
       const food = db
         .select({

@@ -63,6 +63,22 @@ describe('measurements', () => {
   });
 });
 
+describe('milestones', () => {
+  it('counts workouts and finds the longest run, ignoring walks and rides', () => {
+    const { reports, workouts } = setup();
+    expect(reports.milestones()).toEqual({ workouts: 0, longestRunKm: null });
+    const cardio = (d: number, slug: string, distanceKm: number | null) =>
+      workouts.createCardio({ startedAt: at(d), exerciseId: seedExerciseId(slug), intensity: 'moderate', durationMin: 30, distanceKm, bodyweightKg: 70 });
+    cardio(1, 'running', null);
+    expect(reports.milestones()).toEqual({ workouts: 1, longestRunKm: null });
+    cardio(2, 'running', 5.24);
+    cardio(3, 'running', 3);
+    cardio(4, 'cycling', 20);
+    cardio(5, 'walking', 8);
+    expect(reports.milestones()).toEqual({ workouts: 5, longestRunKm: 5.2 });
+  });
+});
+
 describe('report rows', () => {
   it('lists every date, crossing months', () => {
     expect(datesBetween('2026-11-29', '2026-12-02')).toEqual(['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']);

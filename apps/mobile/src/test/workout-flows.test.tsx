@@ -8,6 +8,7 @@ import ExerciseLibraryScreen from '@/app/exercise/index';
 import WorkoutDetailScreen from '@/app/workout/[workoutId]';
 import CardioWorkoutScreen from '@/app/workout/cardio';
 import NewWorkoutScreen from '@/app/workout/new';
+import WorkoutHistoryScreen from '@/app/workout/history';
 import StrengthWorkoutScreen from '@/app/workout/strength';
 import { eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
 
@@ -18,6 +19,7 @@ const routes = {
   'workout/new': NewWorkoutScreen,
   'workout/strength': StrengthWorkoutScreen,
   'workout/cardio': CardioWorkoutScreen,
+  'workout/history': WorkoutHistoryScreen,
   'workout/[workoutId]': WorkoutDetailScreen,
   'exercise/index': ExerciseLibraryScreen,
   'exercise/[exerciseId]': ExerciseDetailScreen,
@@ -198,11 +200,14 @@ describe('cardio logging', () => {
         bodyweightKg: 80,
       },
       'tracked',
+      [[{ lat: 13, lon: 80, t: 0 }, { lat: 13.01, lon: 80.005, t: 600_000 }]],
     );
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: `/workout/${id}`, wrapper: Wrapper });
 
     expect(await screen.findByText(/Tracked live with GPS/)).toBeTruthy();
+    expect(await screen.findByText('Route')).toBeTruthy();
+    expect(screen.getByRole('image', { name: /Route map/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit workout' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete workout' })).toBeTruthy();
@@ -217,7 +222,67 @@ describe('cardio logging', () => {
 });
 
 describe('history', () => {
-  it('shows the week, calendar and recent workouts; opens, edits and deletes', async () => {
+  it('activity tab: last run with route, pace by kilometre, distances and this week', async () => {
+    const handle = onboardedDb();
+    const run = (daysAgo: number, distanceKm: number, route?: { lat: number; lon: number; t: number }[][]) =>
+      handle.repositories.workouts.createCardio(
+        {
+          startedAt: eatenAtFor(shiftDate(todayLocal(), -daysAgo)),
+          exerciseId: 'ex:running',
+          intensity: 'moderate',
+          durationMin: 13,
+          distanceKm,
+          bodyweightKg: 80,
+        },
+        route ? 'tracked' : 'manual',
+        route,
+      );
+    run(9, 2);
+    const t0 = eatenAtFor(todayLocal());
+    // A zigzag every ~100 m, so the saved route keeps its points; the second half is quicker.
+    let t = t0;
+    const points = Array.from({ length: 23 }, (_, i) => {
+      if (i > 0) t += (i <= 11 ? 36 : 30) * 1000;
+      return { lat: 13 + i * 0.0009, lon: 80 + (i % 2) * 0.0002, t };
+    });
+    const id = run(0, 2.25, [points]);
+    const { Wrapper } = createWrapper(handle);
+    const router = renderRouter(routes, { initialUrl: '/activity', wrapper: Wrapper });
+
+    expect(await screen.findByText('Longest yet')).toBeTruthy();
+    expect(screen.getByLabelText('Distance: 2.25 km')).toBeTruthy();
+    expect(await screen.findByRole('image', { name: /Route map/ })).toBeTruthy();
+    expect(screen.getByText('Pace by kilometre')).toBeTruthy();
+    expect(screen.getByText(/Your fastest was kilometre 2/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Last 2 runs: .* 2 km, .* 2.25 km$/)).toBeTruthy();
+    expect(screen.getByLabelText('Workouts: 1')).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('button', { name: /your longest run yet/ }));
+    await waitFor(() => expect(router.getPathname()).toBe(`/workout/${id}`));
+  });
+
+  it('activity tab: a run logged by hand shows no route, time of day or splits', async () => {
+    const handle = onboardedDb();
+    handle.repositories.workouts.createCardio({
+      startedAt: eatenAtFor(todayLocal()),
+      exerciseId: 'ex:running',
+      intensity: 'moderate',
+      durationMin: 30,
+      distanceKm: 5,
+      bodyweightKg: 80,
+    });
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/activity', wrapper: Wrapper });
+    expect(await screen.findByRole('button', { name: 'Run, Today' })).toBeTruthy();
+    expect(screen.getByLabelText('Pace: 6:00 /km')).toBeTruthy();
+    for (const absent of ['Longest yet', 'Pace by kilometre', 'Run distance']) expect(screen.queryByText(absent)).toBeNull();
+    expect(screen.queryByRole('image', { name: /Route map/ })).toBeNull();
+
+    fireEvent.press(screen.getByRole('button', { name: 'All history' }));
+    expect(await screen.findByText('Workout history')).toBeTruthy();
+  });
+
+  it('shows the calendar and recent workouts; opens, edits and deletes', async () => {
     const handle = onboardedDb();
     const id = logBench(handle, [[5, 60]], todayLocal());
     handle.repositories.workouts.createCardio({
@@ -228,7 +293,7 @@ describe('history', () => {
       bodyweightKg: 80,
     });
     const { Wrapper } = createWrapper(handle);
-    renderRouter(routes, { initialUrl: '/activity', wrapper: Wrapper });
+    renderRouter(routes, { initialUrl: '/workout/history', wrapper: Wrapper });
 
     // Today's workout appears under the selected day and in Recent.
     expect((await screen.findAllByText('Bench press (barbell)')).length).toBe(2);

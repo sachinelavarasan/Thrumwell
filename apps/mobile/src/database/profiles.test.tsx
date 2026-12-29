@@ -271,6 +271,10 @@ describe('Health Connect ownership', () => {
 });
 
 describe('PIN lock', () => {
+  const typePin = (pin: string) => {
+    for (const d of pin) fireEvent.press(screen.getByRole('button', { name: d }));
+  };
+
   function mountLocked() {
     const ctx: { current: ProfilesContextValue | null } = { current: null };
     function Gate() {
@@ -302,12 +306,12 @@ describe('PIN lock', () => {
     act(() => ctx().switchProfile('default'));
     expect(ctx().locked).toBe(true);
 
-    fireEvent.changeText(screen.getByLabelText('PIN'), '1111');
+    typePin('1111');
     fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
     expect(await screen.findByText(/Wrong PIN/)).toBeTruthy();
     expect(ctx().locked).toBe(true);
 
-    fireEvent.changeText(screen.getByLabelText('PIN'), '2468');
+    typePin('2468');
     fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
     await waitFor(() => expect(ctx().locked).toBe(false));
   });
@@ -341,11 +345,29 @@ describe('PIN lock', () => {
     act(() => ctx().switchProfile('default'));
     act(() => ctx().switchProfile(ctx().profiles[1]!.id));
     for (let i = 0; i < 5; i++) {
-      fireEvent.changeText(screen.getByLabelText('PIN'), '0000');
+      typePin('0000');
       fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
-      await waitFor(() => expect(screen.getByLabelText('PIN').props.value).toBe(''));
+      await waitFor(() => expect(screen.getByLabelText('PIN').props.accessibilityValue.text).toBe('0 digits entered'));
     }
     expect(await screen.findByText(/Too many wrong tries/)).toBeTruthy();
+  });
+
+  it('deletes the last digit and needs four to unlock', async () => {
+    const ctx = mountLocked();
+    await act(async () => {
+      await ctx().setPin('2468');
+    });
+    act(() => {
+      ctx().addProfile('B');
+    });
+    act(() => ctx().switchProfile('default'));
+
+    typePin('2469');
+    fireEvent.press(screen.getByRole('button', { name: 'Delete last digit' }));
+    expect(screen.getByRole('button', { name: 'Unlock' })).toBeDisabled();
+    typePin('8');
+    fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
+    await waitFor(() => expect(ctx().locked).toBe(false));
   });
 
   it('removes a PIN only with the current one', async () => {

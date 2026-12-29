@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
@@ -10,6 +10,7 @@ import { useSettings } from '@/features/settings/use-settings';
 import { BatteryTip } from '@/features/tracking/battery-tip';
 import { TrackingError } from '@/features/tracking/controller';
 import { useLiveTracking, type FinishedSession } from '@/features/tracking/live-tracking';
+import { RouteMap } from '@/features/tracking/route-map';
 import {
   formatClock,
   formatKm,
@@ -44,7 +45,7 @@ interface Saved {
 
 export default function TrackScreen() {
   const live = useLiveTracking();
-  const params = useLocalSearchParams<{ kind?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; start?: string }>();
   const [kind, setKind] = useState<TrackKind>(params.kind === 'run' ? 'run' : 'walk');
   const [error, setError] = useState<TrackingError | null>(null);
   const [starting, setStarting] = useState(false);
@@ -64,6 +65,16 @@ export default function TrackScreen() {
       setStarting(false);
     }
   };
+
+  // "Start walk/run" on the Activity tab opens this screen ready to go: start once, here,
+  // so permission prompts and errors show where the user can act on them.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (params.start !== '1' || autoStarted.current || live.session || live.otherAccountSession) return;
+    autoStarted.current = true;
+    void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
+  }, [params.start]);
 
   return (
     <ScreenContainer>
@@ -175,6 +186,7 @@ function LiveView({ onSaved, onEnded }: { onSaved: (s: Saved) => void; onEnded: 
       const kmh = minutes > 0 ? km / (minutes / 60) : 0;
       const workoutId = await saveCardio.mutateAsync({
         tracked: true,
+        route: f.route,
         input: {
           startedAt: f.startedAt,
           exerciseId: exercise.id,
@@ -397,6 +409,7 @@ function SavedSummary({ saved }: { saved: Saved }) {
         {saved.steps != null ? ` · ${fmt(saved.steps)} steps` : ''}
         {saved.avgHeartRate != null ? ` · avg ${saved.avgHeartRate} bpm` : ''}
       </AppText>
+      {f.route.flat().length >= 2 ? <RouteMap route={f.route} height={200} /> : null}
       {saved.stepsSource === 'sensor' ? (
         <AppText variant="caption">
           Steps were counted while Thrumwell was open. Connect Health Connect to include screen-off steps.

@@ -41,6 +41,12 @@ export interface LiveSession {
   resumedAt?: number | null;
   /** Steps from finished step-sensor segments (the sensor only runs while the app is open). */
   steps: number;
+  /**
+   * Accepted GPS points for the route map, one segment per stretch of moving:
+   * a pause (or a restart after Android stopped the app) begins a new one, so
+   * the gap isn't drawn. Optional: sessions started before routes had none.
+   */
+  route?: TrackPoint[][];
 }
 
 export interface LocationFix {
@@ -49,11 +55,16 @@ export interface LocationFix {
 }
 
 /** Fixes less accurate than this are ignored. */
-export const MAX_ACCURACY_M = 25;
-/** Faster than this between fixes is a GPS jump, not a walk or run (~43 km/h). */
-export const MAX_SPEED_MS = 12;
+export const MAX_ACCURACY_M = 20;
+/**
+ * Faster than this between fixes is a GPS jump, not walking or running:
+ * 12.6 km/h is beyond a brisk walk, 29 km/h beyond a sprint.
+ */
+export const MAX_SPEED_MS: Record<TrackKind, number> = { walk: 3.5, run: 8 };
 /** Movement below this is treated as GPS drift while standing still. */
 export const MIN_STEP_M = 4;
+/** The phone's own speed below this (m/s) means standing still. */
+export const STILL_SPEED_MS = 0.5;
 /** Shorter sessions aren't saved as workouts. */
 export const MIN_SAVE_MS = 60_000;
 
@@ -89,6 +100,13 @@ export function addFixes(s: LiveSession, fixes: readonly LocationFix[]): LiveSes
   if (s.status !== 'active') return s;
   let { distanceM, last, fixes: count } = s;
   let lastSeenAt = s.lastSeenAt ?? null;
+  // Copied on the first change only; earlier segments are shared, never mutated.
+  let route: TrackPoint[][] | undefined;
+  const addPoint = (p: TrackPoint, newSegment: boolean) => {
+    route ??= (s.route ?? []).map((seg, i, all) => (i === all.length - 1 ? [...seg] : seg));
+    if (newSegment || route.length === 0) route.push([p]);
+    else route[route.length - 1]!.push(p);
+  };
   const sorted = [...fixes].sort((a, b) => a.timestamp - b.timestamp);
   for (const f of sorted) {
     const acc = f.coords.accuracy ?? Infinity;
@@ -99,17 +117,24 @@ export function addFixes(s: LiveSession, fixes: readonly LocationFix[]): LiveSes
     lastSeenAt = Math.max(lastSeenAt ?? 0, p.t);
     if (!last) {
       last = p;
+      addPoint(p, true);
       continue;
     }
     if (p.t <= last.t) continue;
     const d = haversineM(last, p);
-    if (d < Math.max(MIN_STEP_M, acc / 2)) continue; // drift: keep the anchor
-    if (d / ((p.t - last.t) / 1000) > MAX_SPEED_MS) continue; // jump
+    // Drift: a fix can be off by its accuracy, so movement within it isn't counted. The anchor
+    // stays put, so slow real movement still adds up once it clears the accuracy circle.
+    if (d < Math.max(MIN_STEP_M, acc)) continue;
+    // The phone itself says it's still: the gap is noise unless it is well outside the accuracy.
+    const speed = f.coords.speed;
+    if (speed != null && speed >= 0 && speed < STILL_SPEED_MS && d < 2 * acc) continue;
+    if (d / ((p.t - last.t) / 1000) > MAX_SPEED_MS[s.kind]) continue; // jump
     distanceM += d;
     last = p;
+    addPoint(p, false);
   }
   if (distanceM === s.distanceM && last === s.last && count === s.fixes) return s;
-  return { ...s, distanceM, last, fixes: count, lastSeenAt };
+  return { ...s, distanceM, last, fixes: count, lastSeenAt, ...(route ? { route } : {}) };
 }
 
 export function pause(s: LiveSession, now: number, liveSteps = 0): LiveSession {

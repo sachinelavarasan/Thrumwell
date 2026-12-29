@@ -61,6 +61,7 @@ function populated() {
   repos.settings.set('weightUnit', 'lb');
   repos.settings.set('healthConnectEnabled', true);
   repos.settings.set('healthLastSyncAt', 123);
+  repos.settings.set('lastBackupAt', 456);
   repos.reminders.set('water', { enabled: true, times: ['10:00'] });
   const custom = repos.foods.createCustom({
     name: 'Amma’s sambar',
@@ -107,6 +108,7 @@ describe('backup', () => {
     expect(keys.some((k) => String(k).startsWith('__'))).toBe(false);
     expect(keys).not.toContain('healthConnectEnabled');
     expect(keys).not.toContain('healthLastSyncAt');
+    expect(keys).not.toContain('lastBackupAt');
   });
 
   it('round-trips through JSON into a new phone', () => {

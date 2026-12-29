@@ -50,7 +50,7 @@ describe('root layout with a PIN-locked account', () => {
     renderRouter({ _layout: RootLayout, index: page('Home'), onboarding: page('Welcome to onboarding') }, { initialUrl: '/' });
 
     expect(await screen.findByText('This account is locked')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('PIN'), '1234');
+    for (const d of '1234') fireEvent.press(screen.getByRole('button', { name: d }));
     fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
 
     expect(await screen.findByText('Home', {}, { timeout: 5000 })).toBeTruthy();

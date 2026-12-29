@@ -135,12 +135,14 @@ describe('Data & storage', () => {
       expect(screen.getByRole('button', { name: 'Save backup' }).props.accessibilityState).toMatchObject({ disabled: false }),
     );
     expect(screen.queryByText('Couldn’t save the backup')).toBeNull();
+    expect(handle.repositories.settings.get('lastBackupAt')).toBe(0);
 
     fsMock.pickedFolder = 'file:///picked';
     fireEvent.press(screen.getByRole('button', { name: 'Save backup' }));
     expect(await screen.findByText(/^Saved thrumwell-backup-profile-1-\d{4}-\d\d-\d\d-\d{4}\.json$/)).toBeTruthy();
     const json = JSON.parse(new TextDecoder().decode(fsMock.files.get(savedBackup()!)));
     expect(json.format).toBe('thrumwell-backup');
+    expect(handle.repositories.settings.get('lastBackupAt')).toBeGreaterThan(0);
     expect(json.tables.food_logs).toHaveLength(2);
     // Without photos, device paths are not carried over.
     expect(json.tables.food_logs.map((l: { photoPath: string | null }) => l.photoPath)).toEqual([null, null]);

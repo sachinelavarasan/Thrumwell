@@ -1,6 +1,7 @@
 import { suggestPlan } from '@thrumwell/nutrition-core';
 import { describe, expect, it } from 'vitest';
 import { activityLogs, workouts } from '../schema.js';
+import { seedDatabase, seedExerciseId } from '../seed/seed.js';
 import { openMigratedDb } from '../test/memory-db.js';
 import { createRepositories } from './index.js';
 import type { ProfileInput } from './profile.js';
@@ -66,6 +67,41 @@ describe('body repository', () => {
     body.logWeight({ weightKg: 69.5, measuredAt: T0 + 3 * DAY });
     expect(body.since(T0 + DAY).map((e) => e.weightKg)).toEqual([69.5]);
     expect(body.recent().map((e) => e.weightKg)).toEqual([69.5, 70]);
+  });
+});
+
+describe('recent walks and runs', () => {
+  it('follows the kind of the newest session and flags a longest one', () => {
+    const { db } = openMigratedDb();
+    seedDatabase(db);
+    const { activity, workouts: repo } = createRepositories(db);
+    expect(activity.recentMoves()).toBeNull();
+    const move = (day: number, slug: string, distanceKm: number | null) =>
+      repo.createCardio({
+        startedAt: new Date(2026, 11, day, 7).getTime(),
+        exerciseId: seedExerciseId(slug),
+        intensity: 'moderate',
+        durationMin: 30,
+        distanceKm,
+        bodyweightKg: 70,
+      });
+    move(1, 'running', 4);
+    expect(activity.recentMoves()).toMatchObject({ kind: 'run', longestYet: false });
+    move(2, 'walking', 9);
+    expect(activity.recentMoves()).toMatchObject({ kind: 'walk', longestYet: false });
+    const id = move(3, 'running', 5.2);
+    move(4, 'cycling', 20);
+    move(5, 'running', null);
+    const r = activity.recentMoves()!;
+    expect(r).toMatchObject({ kind: 'run', longestYet: true });
+    expect(r.sessions.map((s) => s.distanceKm)).toEqual([5.2, 4]);
+    expect(r.sessions[0]).toMatchObject({ workoutId: id, localDate: '2026-12-03', durationMin: 30, source: 'manual' });
+    move(6, 'running', 5.2);
+    expect(activity.recentMoves()).toMatchObject({ longestYet: false });
+    expect(activity.recentMoves(1)!.sessions).toHaveLength(1);
+    // Every kind counts toward distance; days outside the range don't.
+    expect(activity.workoutDistanceKm('2026-12-03', '2026-12-05')).toBe(25.2);
+    expect(activity.workoutDistanceKm('2026-12-20', '2026-12-21')).toBe(0);
   });
 });
 

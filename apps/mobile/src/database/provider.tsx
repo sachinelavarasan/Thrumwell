@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Colors } from '@/theme/tokens';
 
 import { openDatabase } from './client';
+import { closeDatabaseSoon, keepDatabaseOpen } from './closing';
 import { DatabaseContext, type DatabaseHandle } from './context';
 
 export { useDatabase, useRepositories } from './context';
@@ -25,15 +26,18 @@ function tryOpen(dbName?: string): OpenState {
  * the database cannot be opened, rather than crashing. Fonts may not be loaded yet, so it uses system text.
  *
  * Opens `dbName` once per mount: callers switch databases by remounting
- * (`key` = account id), which closes the old connection on unmount.
+ * (`key` = account id), which closes the old connection right after unmount
+ * (see closing.ts for why it isn't closed inside the cleanup itself).
  */
 export function DatabaseProvider({ dbName, children }: { dbName?: string; children: ReactNode }) {
   const [state] = useState<OpenState>(() => tryOpen(dbName));
 
   useEffect(() => {
-    return () => {
-      if (state.ok) state.handle.close?.();
-    };
+    if (!state.ok) return;
+    const { handle } = state;
+    // A cleanup followed by a re-run (Fast Refresh, Strict Mode) must not close the live connection.
+    keepDatabaseOpen(handle);
+    return () => closeDatabaseSoon(handle, handle.dbName ?? '', () => handle.close?.());
   }, [state]);
 
   // The app normally hides the splash after the onboarding gate resolves;

@@ -15,6 +15,7 @@ import PrivacyScreen from '@/app/about/privacy';
 import FoodDetailScreen from '@/app/food/[foodId]';
 import EditLogItemScreen from '@/app/food/item/[itemId]';
 import DataScreen from '@/app/settings/data';
+import UnitsScreen from '@/app/settings/units';
 import { AppErrorScreen } from '@/components/layout/app-error';
 import { todayLocal } from '@/features/food/format';
 
@@ -29,6 +30,7 @@ const routes = {
   'food/[foodId]': FoodDetailScreen,
   'food/item/[itemId]': EditLogItemScreen,
   'settings/data': DataScreen,
+  'settings/units': UnitsScreen,
   'about/privacy': PrivacyScreen,
 };
 
@@ -66,7 +68,7 @@ describe('accessibility', () => {
   it.each([
     ['/', /Log food for breakfast/i, 8],
     ['/food', /Add food to breakfast/i, 8],
-    ['/activity', /^Strength$/, 4],
+    ['/activity', /^Log strength$/, 4],
     ['/progress', /Weight history/, 5],
     ['/profile', /Your details/, 9],
     ['/settings/data', /Erase all data/, 4],
@@ -95,11 +97,12 @@ describe('accessibility', () => {
 });
 
 describe('food amounts in ounces', () => {
-  it('switches the preference on Profile', async () => {
+  it('switches the preference from Profile → Units & calendar', async () => {
     const handle = onboardedDb();
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/profile', wrapper: Wrapper });
 
+    fireEvent.press(await screen.findByRole('button', { name: /Units & calendar/ }));
     fireEvent.press(await screen.findByRole('radio', { name: 'ounces' }));
     await waitFor(() => expect(handle.repositories.settings.get('foodUnit')).toBe('oz'));
   });
