@@ -21,7 +21,7 @@ export default function AiSettingsScreen() {
   const token = useQuery({ queryKey: ['ai', 'token'], queryFn: getGatewayToken });
   return (
     <ScreenContainer>
-      <StackHeader title="AI analysis" />
+      <StackHeader title="Photo analysis" />
       {!settings.data || token.isPending ? (
         <LoadingState />
       ) : (
@@ -105,20 +105,16 @@ function AiSettingsForm({ initialUrl, initialToken }: { initialUrl: string; init
           autoCorrect={false}
           hint="Only if your gateway requires one (GATEWAY_TOKEN). Stored in the Android keystore."
         />
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Button
-              label="Test connection"
-              variant="secondary"
-              onPress={() => void test()}
-              loading={testing}
-              disabled={!effective || !!urlError}
-              fullWidth
-            />
-          </View>
-          <View style={styles.flex}>
-            <Button label="Save" onPress={() => void save()} loading={saving} disabled={!!urlError} fullWidth />
-          </View>
+        <View style={styles.actions}>
+          <Button label="Save" onPress={() => void save()} loading={saving} disabled={!!urlError} fullWidth />
+          <Button
+            label="Test connection"
+            variant="secondary"
+            onPress={() => void test()}
+            loading={testing}
+            disabled={!effective || !!urlError}
+            fullWidth
+          />
         </View>
       </Surface>
       {status ? (
@@ -130,4 +126,4 @@ function AiSettingsForm({ initialUrl, initialToken }: { initialUrl: string; init
   );
 }
 
-const styles = StyleSheet.create({ card: { gap: Space.lg }, row: { flexDirection: 'row', gap: Space.md }, flex: { flex: 1 } });
+const styles = StyleSheet.create({ card: { gap: Space.lg }, actions: { gap: Space.sm } });

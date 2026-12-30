@@ -113,7 +113,8 @@ export function workoutSubtitle(
   if (w.durationMin) parts.push(formatDuration(w.durationMin));
   if (w.type === 'strength' && !(imported && w.setCount === 0)) parts.push(w.setCount === 1 ? '1 set' : `${w.setCount} sets`);
   if (w.distanceKm) parts.push(`${Math.round(w.distanceKm * 100) / 100} km`);
-  parts.push(`≈ ${w.estCalories.toLocaleString('en-US')} kcal`);
+  // Non-breaking spaces, so the figure never splits across lines.
+  parts.push(`≈\u00a0${w.estCalories.toLocaleString('en-US')}\u00a0kcal`);
   return parts.join(' · ');
 }
 

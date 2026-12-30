@@ -5,9 +5,10 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, DateSelector, ErrorState, IconButton, InputField, LoadingState, Surface } from '@/components/ui';
+import { AppText, Button, ErrorState, IconButton, InputField, LoadingState, Surface } from '@/components/ui';
+import { DateSelector } from '@/features/calendar/date-selector';
 import { useRepositories } from '@/database/context';
-import { dateLabel, eatenAtFor, parsePositive, shiftDate, todayLocal } from '@/features/food/format';
+import { eatenAtFor, parsePositive, todayLocal } from '@/features/food/format';
 import { useSettings } from '@/features/settings/use-settings';
 import { ExercisePicker } from '@/features/workouts/components';
 import { blocksFromWorkout, draftToSets, emptySet, newBlock, type DraftBlock } from '@/features/workouts/format';
@@ -86,7 +87,6 @@ function StrengthForm({
   existing: WorkoutDetail | null;
   initialDate: string;
 }) {
-  const today = todayLocal();
   const { workouts } = useRepositories();
   const save = useSaveStrength();
   const [date, setDate] = useState(initialDate);
@@ -136,12 +136,7 @@ function StrengthForm({
 
   return (
     <>
-      <DateSelector
-        label={dateLabel(date, today)}
-        onPrevious={() => setDate((d) => shiftDate(d, -1))}
-        onNext={() => setDate((d) => shiftDate(d, 1))}
-        canGoNext={date < today}
-      />
+      <DateSelector value={date} onChange={setDate} />
 
       {blocks.map((b) => (
         <Surface key={b.key} style={styles.block}>
@@ -241,8 +236,8 @@ function StrengthForm({
       <InputField label="Notes (optional)" value={notes} onChangeText={setNotes} maxLength={1000} multiline />
 
       <Surface muted>
-        <AppText variant="bodyStrong" accessibilityLabel={`Estimated ${estimate.kcal} kilocalories burned`}>
-          ≈ {estimate.kcal.toLocaleString('en-US')} kcal (estimate)
+        <AppText variant="bodyStrong" accessibilityLabel={estimate.kcal > 0 ? `Estimated ${estimate.kcal} kilocalories burned` : undefined}>
+          {estimate.kcal > 0 ? `≈ ${estimate.kcal.toLocaleString('en-US')} kcal (estimate)` : 'Add sets to see the estimated burn'}
         </AppText>
         <AppText variant="caption">
           Based on {Math.round(bodyweightKg * 10) / 10} kg body weight, your sets and{' '}

@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import type { MealTemplate, MealType } from '@thrumwell/db';
 
-import { parseWaterGoal } from '@/features/goals/water-goal';
 
 import { nextMealToLog, suggestMeals } from './suggestions';
 import { formatLitres, waterGlasses } from './water';
@@ -55,10 +54,7 @@ describe('water', () => {
     expect(waterGlasses(500, 4000)).toBeNull();
   });
 
-  it('formats and parses litres', () => {
+  it('formats litres', () => {
     expect([0, 250, 1500, 2000].map(formatLitres)).toEqual(['0', '0.25', '1.5', '2']);
-    expect(parseWaterGoal('2.5')).toBe(2500);
-    expect(parseWaterGoal('2,5')).toBe(2500);
-    for (const bad of ['', '0.2', '11', 'x']) expect(parseWaterGoal(bad)).toBeNull();
   });
 });

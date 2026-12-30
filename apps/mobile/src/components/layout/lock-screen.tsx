@@ -1,8 +1,8 @@
-import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AccountLeaf, AuthShell, useCompactHeight } from '@/components/layout/auth-shell';
+import { appReady } from '@/components/layout/launch';
 import { AppText, Button, Collapse, Icon, Leaf, leafCorners, PressableScale } from '@/components/ui';
 import { useProfiles } from '@/database/profiles-context';
 import { useTheme } from '@/theme/theme-provider';
@@ -37,7 +37,7 @@ export function LockScreen() {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    void SplashScreen.hideAsync();
+    appReady();
   }, []);
 
   // Reset when the account being unlocked changes.

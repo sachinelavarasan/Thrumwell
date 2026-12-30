@@ -20,7 +20,7 @@ export function SearchInput({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}>
       <Icon name="magnify" color="textSecondary" size={20} />
       <TextInput
         accessibilityLabel={label}

@@ -27,7 +27,7 @@ export function Stepper({
   const { colors } = useTheme();
   const round = (n: number) => Math.round(n * 100) / 100;
   return (
-    <View style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+    <View style={[styles.row, { borderColor: colors.borderStrong, backgroundColor: colors.surface }]}>
       <IconButton
         icon="minus"
         label={`Decrease ${label.toLowerCase()}`}

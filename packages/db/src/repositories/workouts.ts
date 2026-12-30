@@ -372,6 +372,17 @@ export function createWorkoutRepository(db: Db) {
     recent: (limit = 10): WorkoutSummary[] =>
       summaries(db.select().from(workouts).orderBy(...newestFirst).limit(limit).all()),
 
+    /** Every workout in [from, to], newest first. */
+    between: (from: string, to: string): WorkoutSummary[] =>
+      summaries(
+        db
+          .select()
+          .from(workouts)
+          .where(and(gte(workouts.localDate, from), lte(workouts.localDate, to)))
+          .orderBy(...newestFirst)
+          .all(),
+      ),
+
     /** Days in [from, to] with workouts — for calendar dots. */
     daysWithWorkouts(from: string, to: string): { localDate: string; count: number }[] {
       return db

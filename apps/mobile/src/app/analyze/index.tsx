@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ErrorState, InputField, InternetRequired, ListRow, LoadingState, Surface } from '@/components/ui';
+import { AppText, Button, ErrorState, IconBadge, InputField, InternetRequired, ListRow, LoadingState, Surface } from '@/components/ui';
 import { useAnalyzePhoto, useGatewayUrl } from '@/features/analyze/queries';
 import { pickPhoto, preparePhoto, type PickSource, type PreparedPhoto } from '@/lib/image';
 import { isAiError } from '@/services/ai/gateway';
@@ -67,21 +67,16 @@ export default function ScanFoodScreen() {
     <ScreenContainer>
       <StackHeader title="Scan food" />
 
-      <Surface padded={false}>
-        <ListRow
-          title="Scan a barcode"
-          subtitle="Packaged food · works offline for products you've scanned before"
-          icon="barcode-scan"
-          onPress={() => router.push({ pathname: '/analyze/barcode', params: { meal: params.meal, date: params.date } })}
-          last
-        />
-      </Surface>
-
-      <View style={styles.section}>
-        <AppText variant="h3">Analyze a meal photo</AppText>
-        <AppText variant="bodySecondary">
-          AI identifies the foods and estimates portions. You review and edit everything before it&apos;s saved.
-        </AppText>
+      <View style={styles.intro}>
+        <IconBadge icon="camera-outline" tone="accent" size={56} />
+        <View style={styles.section}>
+          <AppText variant="h2" accessibilityRole="header">
+            Analyze a meal photo
+          </AppText>
+          <AppText variant="bodySecondary">
+            AI identifies the foods and estimates portions. You review and edit everything before it&apos;s saved.
+          </AppText>
+        </View>
       </View>
 
       {photo ? (
@@ -129,7 +124,7 @@ export default function ScanFoodScreen() {
               fallback="You can continue logging food manually while offline."
             />
           ) : notConfigured ? (
-            <ErrorState title="AI analysis isn't set up" message="Add your AI gateway address in Profile → AI analysis." />
+            <ErrorState title="Photo analysis isn't set up" message="Add your AI gateway address in Profile → Photo analysis." />
           ) : null}
           {error && isAiError(error) && error.kind !== 'offline' ? (
             <ErrorState title="Analysis didn't work" message={error.message} />
@@ -149,6 +144,16 @@ export default function ScanFoodScreen() {
         </>
       ) : null}
 
+      <Surface padded={false}>
+        <ListRow
+          title="Scan a barcode"
+          subtitle="Packaged food · works offline for products you've scanned before"
+          icon="barcode-scan"
+          onPress={() => router.push({ pathname: '/analyze/barcode', params: { meal: params.meal, date: params.date } })}
+          last
+        />
+      </Surface>
+
       <Button
         label="Log manually instead"
         variant="ghost"
@@ -159,7 +164,8 @@ export default function ScanFoodScreen() {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: Space.xs },
+  intro: { flexDirection: 'row', gap: Space.lg },
+  section: { flex: 1, gap: Space.xs },
   preview: { width: '100%', aspectRatio: 4 / 3, borderRadius: Radius.lg },
   row: { flexDirection: 'row', gap: Space.md },
   flex: { flex: 1 },

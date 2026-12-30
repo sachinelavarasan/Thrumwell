@@ -22,8 +22,8 @@ export type AiErrorKind =
 
 const MESSAGES: Record<AiErrorKind, string> = {
   offline: 'Connect to the internet to analyze your food photo using AI. You can continue logging food manually while offline.',
-  not_configured: 'AI analysis isn’t set up yet. Add your AI gateway address in Profile → AI analysis.',
-  unauthorized: 'The AI gateway didn’t accept the access token. Check it in Profile → AI analysis.',
+  not_configured: 'Photo analysis isn’t set up yet. Add your AI gateway address in Profile → Photo analysis.',
+  unauthorized: 'The AI gateway didn’t accept the access token. Check it in Profile → Photo analysis.',
   rate_limited: 'Too many AI requests in a short time. Wait a few minutes and try again.',
   failed: 'Couldn’t read a nutrition estimate from this. Try another photo, or log the food manually.',
   unavailable: 'The AI service is unavailable right now. Try again shortly.',

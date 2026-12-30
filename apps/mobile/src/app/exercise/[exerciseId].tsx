@@ -10,6 +10,7 @@ import {
   AppText,
   Button,
   ConfirmationDialog,
+  EmptyState,
   ErrorState,
   ListRow,
   LoadingState,
@@ -18,6 +19,7 @@ import {
   Surface,
 } from '@/components/ui';
 import { dateLabel, todayLocal } from '@/features/food/format';
+import { shortDate } from '@/features/progress/format';
 import { useSettings } from '@/features/settings/use-settings';
 import { CATEGORY_LABELS, formatDuration, formatPace, formatWeight, RECORD_LABELS } from '@/features/workouts/format';
 import {
@@ -30,7 +32,6 @@ import {
 import { goBackOr } from '@/lib/navigation';
 import { Space } from '@/theme/tokens';
 
-const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const openWorkout = (id: string) => router.push({ pathname: '/workout/[workoutId]', params: { workoutId: id } });
 
 export default function ExerciseDetailScreen() {
@@ -101,11 +102,11 @@ function StrengthHistory({ exercise, unit }: { exercise: ExerciseRecord; unit: W
   if (!progression.data || !records.data) return <LoadingState />;
   if (progression.data.length === 0) {
     return (
-      <Surface muted>
-        <AppText variant="bodySecondary">
-          No sets logged yet. Add this exercise to a strength workout to track progress and records.
-        </AppText>
-      </Surface>
+      <EmptyState
+        icon="dumbbell"
+        title="No sets logged yet"
+        message="Add this exercise to a strength workout to track progress and records."
+      />
     );
   }
 
@@ -124,7 +125,7 @@ function StrengthHistory({ exercise, unit }: { exercise: ExerciseRecord; unit: W
   };
   const points = progression.data.flatMap((s) => {
     const v = value(s);
-    return v == null ? [] : [{ label: shortDate(s.localDate), value: v }];
+    return v == null ? [] : [{ date: s.localDate, label: shortDate(s.localDate), value: v }];
   });
   const unitLabel = active === 'reps' ? 'reps' : unit;
   const recordValue = (kind: string, v: number, reps?: number | null) =>
@@ -139,7 +140,7 @@ function StrengthHistory({ exercise, unit }: { exercise: ExerciseRecord; unit: W
             <ListRow
               key={r.kind}
               icon="trophy-outline"
-              iconColor="warning"
+              iconColor="gold"
               title={RECORD_LABELS[r.kind]}
               subtitle={dateLabel(r.localDate, todayLocal())}
               value={recordValue(r.kind, r.value, r.reps)}
@@ -203,12 +204,10 @@ function CardioHistory({ exercise }: { exercise: ExerciseRecord }) {
   if (!history.data) return <LoadingState />;
   if (history.data.length === 0) {
     return (
-      <Surface muted>
-        <AppText variant="bodySecondary">No sessions logged yet.</AppText>
-      </Surface>
+      <EmptyState icon="run" title="No sessions yet" message="Your times and distances show here once you log one." />
     );
   }
-  const points = history.data.map((h) => ({ label: shortDate(h.localDate), value: h.durationMin }));
+  const points = history.data.map((h) => ({ date: h.localDate, label: shortDate(h.localDate), value: h.durationMin }));
   const longest = Math.max(...history.data.map((h) => h.durationMin));
   const farthest = Math.max(0, ...history.data.map((h) => h.distanceKm ?? 0));
   return (

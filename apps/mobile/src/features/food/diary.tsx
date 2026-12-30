@@ -7,12 +7,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
   AnimatedNumber,
   AppText,
-  FadeFill,
+  BentoGrid,
   GrowBar,
   Icon,
-  IconButton,
   ListRow,
-  NutritionRing,
   PressableScale,
   ProgressBar,
   Surface,
@@ -20,84 +18,12 @@ import {
 } from '@/components/ui';
 import { useFoodUnit } from '@/features/settings/use-settings';
 import { useTheme } from '@/theme/theme-provider';
-import { Radius, Space, TouchTarget, type ColorToken } from '@/theme/tokens';
+import { Radius, Space, type ColorToken } from '@/theme/tokens';
 
 import { MealBadge } from './components';
-import { dateLabel, formatGrams, formatKcal, formatQuantity, MEAL_LABELS } from './format';
+import { formatGrams, formatKcal, formatQuantity, MEAL_LABELS } from './format';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
-
-// ───────────────────────────── week strip ─────────────────────────────
-
-export interface WeekDay {
-  localDate: string;
-  calories: number;
-  /** That day's own calorie target; 0 without a goal. */
-  target: number;
-}
-
-/** The seven days from `stripDates`, as on Today. Each ring is calories eaten against that day's target. */
-export function WeekStrip({
-  days,
-  selected,
-  today,
-  onSelect,
-  onPrevious,
-  onNext,
-}: {
-  days: readonly WeekDay[];
-  selected: string;
-  today: string;
-  onSelect: (localDate: string) => void;
-  onPrevious: () => void;
-  onNext: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.weekRow}>
-      <IconButton icon="chevron-left" label="Previous day" onPress={onPrevious} color="textSecondary" />
-      <View style={styles.week}>
-        {days.map((d) => {
-          const isSelected = d.localDate === selected;
-          const eaten = d.calories > 0 ? formatKcal(d.calories) : 'nothing logged';
-          return (
-            <Pressable
-              key={d.localDate}
-              accessibilityRole="button"
-              accessibilityLabel={`${dateLabel(d.localDate, today)}, ${eaten}`}
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => onSelect(d.localDate)}
-              style={({ pressed }) => [styles.weekDay, { opacity: pressed ? 0.6 : 1 }]}>
-              <AppText variant="caption" color={isSelected ? 'accent' : 'textTertiary'}>
-                {new Date(`${d.localDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })}
-              </AppText>
-              <View style={styles.weekRing}>
-                <FadeFill on={isSelected} from={colors.background} to={colors.accentMuted} style={StyleSheet.absoluteFill} />
-                <NutritionRing
-                  value={d.calories}
-                  target={d.target}
-                  color={d.target > 0 && d.calories > d.target ? 'warning' : 'calories'}
-                  size={RING}
-                  stroke={3}
-                  center={
-                    <AppText variant="caption" color={isSelected ? 'text' : 'textSecondary'} numeric>
-                      {Number(d.localDate.slice(8))}
-                    </AppText>
-                  }
-                />
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-      {selected < today ? (
-        <IconButton icon="chevron-right" label="Next day" onPress={onNext} color="textSecondary" />
-      ) : (
-        <View style={styles.weekSpacer} />
-      )}
-    </View>
-  );
-}
 
 // ───────────────────────────── day totals ─────────────────────────────
 
@@ -123,7 +49,7 @@ export function DayTotals({
   const scale = Math.max(target, eaten, 1);
   const logged = meals.filter((m) => m.totals.calories > 0);
   return (
-    <Surface style={styles.totals}>
+    <Surface hero style={styles.totals}>
       <View>
         <AppText variant="label" color={over ? 'warning' : 'textSecondary'}>
           Eaten
@@ -162,12 +88,12 @@ export function DayTotals({
           />
         ))}
       </View>
-      <View style={[styles.macros, { borderTopColor: colors.border }]}>
-        <MacroLeft label="Protein" value={totals.proteinG} target={goal?.proteinTargetG} color="protein" />
+      <BentoGrid columns={4}>
+        <MacroLeft label="Protein" value={totals.proteinG} target={goal?.proteinTargetG} color="protein" atLeast />
         <MacroLeft label="Carbs" value={totals.carbsG} target={goal?.carbsTargetG} color="carbs" />
         <MacroLeft label="Fat" value={totals.fatG} target={goal?.fatTargetG} color="fat" />
-        <MacroLeft label="Fiber" value={totals.fiberG} target={goal?.fiberTargetG} color="fiber" />
-      </View>
+        <MacroLeft label="Fiber" value={totals.fiberG} target={goal?.fiberTargetG} color="fiber" atLeast />
+      </BentoGrid>
     </Surface>
   );
 }
@@ -177,28 +103,27 @@ function MacroLeft({
   value,
   target,
   color,
+  atLeast,
 }: {
   label: string;
   value: number;
   target: number | undefined;
   color: ColorToken;
+  /** A target to reach rather than stay under, so passing it is not a warning. */
+  atLeast?: boolean;
 }) {
-  const { colors } = useTheme();
   const v = Math.round(value);
   const left = target === undefined ? null : target - v;
-  const note = left === null ? null : left >= 0 ? `${left} g left` : `${-left} g over`;
+  const note = left === null ? null : atLeast && left <= 0 ? 'Reached' : left >= 0 ? `${left} g left` : `${-left} g over`;
   return (
-    <View style={styles.flex} accessible accessibilityLabel={`${label} ${v} g${note ? `, ${note}` : ''}`}>
-      <View style={styles.inline}>
-        <View style={[styles.dot, { backgroundColor: colors[color] }]} />
-        <AppText variant="caption" numberOfLines={1}>
-          {label}
-        </AppText>
-      </View>
-      <AnimatedNumber variant="h3" value={v} format={(n) => `${Math.round(n)} g`} />
-      {target ? <ProgressBar value={v} target={target} color={color} height={4} /> : null}
+    <View style={styles.macro} accessible accessibilityLabel={`${label} ${v} g${note ? `, ${note}` : ''}`}>
+      <AppText variant="caption" color={color} numberOfLines={1}>
+        {label}
+      </AppText>
+      <AnimatedNumber variant="h2" value={v} format={(n) => `${Math.round(n)} g`} />
+      {target ? <ProgressBar value={v} target={target} color={color} height={6} /> : null}
       {note ? (
-        <AppText variant="caption" color={left! < 0 ? 'warning' : 'textTertiary'} numeric numberOfLines={1}>
+        <AppText variant="caption" color={left! < 0 && !atLeast ? 'warning' : 'textSecondary'} numeric numberOfLines={1}>
           {note}
         </AppText>
       ) : null}
@@ -206,47 +131,73 @@ function MacroLeft({
   );
 }
 
-// ───────────────────────────── photo scan ─────────────────────────────
+// ───────────────────────────── ways to log ─────────────────────────────
 
-/** Way into photo analysis, aimed at the next meal when there is one. */
-export function ScanCard({ mealType, onPress }: { mealType: MealType | null; onPress: () => void }) {
-  const { colors } = useTheme();
-  const title = mealType ? `Scan your ${MEAL_LABELS[mealType].toLowerCase()}` : 'Scan a meal';
+/** The three ways to log food. Scanning is the main one and is aimed at the next meal when there is one. */
+export function LogActions({
+  mealType,
+  onScan,
+  onBarcode,
+  onSearch,
+}: {
+  mealType: MealType | null;
+  onScan: () => void;
+  onBarcode: () => void;
+  onSearch: () => void;
+}) {
+  const { colors, card } = useTheme();
+  const title = mealType ? `Scan ${MEAL_LABELS[mealType].toLowerCase()}` : 'Scan a meal';
   return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint="Takes a photo and estimates its nutrition"
-      onPress={onPress}>
-      <Surface style={[styles.scan, { backgroundColor: colors.accent }]}>
-        <View style={[styles.scanIcon, { backgroundColor: colors.onAccent }]}>
-          <Icon name="camera-outline" color="accent" />
-        </View>
-        <View style={styles.flex}>
-          <AppText variant="bodyStrong" color="onAccent">
-            {title}
-          </AppText>
-          <AppText variant="bodySecondary" color="onAccent">
-            Take a photo, check the estimate, then save.
-          </AppText>
-        </View>
-        <Icon name="chevron-right" color="onAccent" />
-      </Surface>
-    </PressableScale>
+    <View style={styles.log}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint="Takes a photo and estimates its nutrition"
+        onPress={onScan}
+        outerStyle={styles.flex}
+        style={[styles.scan, { backgroundColor: colors.accent }]}>
+        <Icon name="camera-outline" color="onAccent" />
+        <AppText variant="bodyStrong" color="onAccent" style={styles.shrink}>
+          {title}
+        </AppText>
+      </PressableScale>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="Scan a barcode"
+        onPress={onBarcode}
+        style={[styles.round, card, { backgroundColor: colors.surface }]}>
+        <Icon name="barcode-scan" color="accent" />
+      </PressableScale>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="Search foods"
+        onPress={onSearch}
+        style={[styles.round, card, { backgroundColor: colors.surface }]}>
+        <Icon name="magnify" color="accent" />
+      </PressableScale>
+    </View>
   );
 }
 
 // ───────────────────────────── meal card ─────────────────────────────
 
 /** The meal's own photo when one was logged and still exists, else its icon. */
-function MealPicture({ meal }: { meal: MealSummary }) {
+export function MealPicture({
+  meal,
+  size = PICTURE,
+  emptySize = BADGE,
+}: {
+  meal: MealSummary;
+  size?: number;
+  emptySize?: number;
+}) {
   const uri = meal.logs.map((l) => l.thumbPath ?? l.photoPath).find((p) => !!p) ?? null;
   const [failed, setFailed] = useState<string | null>(null);
-  if (!uri || failed === uri) return <MealBadge mealType={meal.mealType} size={meal.logs.length > 0 ? PICTURE : 40} />;
+  if (!uri || failed === uri) return <MealBadge mealType={meal.mealType} size={meal.logs.length > 0 ? size : emptySize} />;
   return (
     <Image
       source={{ uri }}
-      style={styles.picture}
+      style={[styles.picture, { width: size, height: size }]}
       contentFit="cover"
       accessibilityLabel={`Photo of ${MEAL_LABELS[meal.mealType].toLowerCase()}`}
       onError={() => setFailed(uri)}
@@ -281,6 +232,7 @@ export function MealCard({
   const time = mealTime(meal);
   const { proteinG, carbsG, fatG } = meal.totals;
   const add = <Pill label="Add" icon="plus" onPress={onAdd} accessibilityLabel={`Add food to ${lower}`} />;
+  const hasPhoto = meal.logs.some((l) => l.thumbPath ?? l.photoPath);
 
   if (items.length === 0) {
     return (
@@ -302,7 +254,7 @@ export function MealCard({
   return (
     <Surface padded={false}>
       <View style={[styles.mealHead, styles.mealHeadPad]}>
-        <MealPicture meal={meal} />
+        <MealPicture meal={meal} size={hasPhoto ? PICTURE : BADGE} />
         <View style={styles.flex}>
           <View style={styles.baseline}>
             <AppText variant="h3" accessibilityRole="header">
@@ -314,10 +266,6 @@ export function MealCard({
               </AppText>
             ) : null}
           </View>
-          <AppText variant="metric" numeric>
-            {fmt(meal.totals.calories)}
-            <AppText variant="caption"> kcal</AppText>
-          </AppText>
           <AppText
             variant="caption"
             numeric
@@ -325,7 +273,10 @@ export function MealCard({
             P {Math.round(proteinG)} · C {Math.round(carbsG)} · F {Math.round(fatG)}
           </AppText>
         </View>
-        {add}
+        <AppText variant="metric" numeric>
+          {fmt(meal.totals.calories)}
+          <AppText variant="caption"> kcal</AppText>
+        </AppText>
       </View>
       {meal.logs.some((l) => l.source === 'ai' && l.photoPath) ? (
         <View style={[styles.photoNote, { backgroundColor: colors.accentMuted }]}>
@@ -348,6 +299,7 @@ export function MealCard({
         ))}
       </View>
       <View style={[styles.mealActions, { borderTopColor: colors.border }]}>
+        {add}
         <Pill
           label="Save as meal"
           icon="bookmark-plus-outline"
@@ -402,24 +354,27 @@ function Pill({
   );
 }
 
-const RING = 40;
 const PICTURE = 72;
+const BADGE = 44;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  inline: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
   baseline: { flexDirection: 'row', alignItems: 'baseline', gap: Space.sm },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  weekRow: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
-  weekSpacer: { width: TouchTarget },
-  week: { flex: 1, flexDirection: 'row', justifyContent: 'space-between' },
-  weekDay: { flex: 1, alignItems: 'center', gap: Space.xs, minHeight: TouchTarget },
-  weekRing: { borderRadius: Radius.pill, overflow: 'hidden' },
-  totals: { gap: Space.lg, padding: Space.xl, borderRadius: Radius.xl - 4 },
+  totals: { gap: Space.lg },
   bar: { flexDirection: 'row', gap: 2, height: 12, borderRadius: Radius.pill, overflow: 'hidden' },
-  macros: { flexDirection: 'row', gap: Space.sm, paddingTop: Space.lg, borderTopWidth: StyleSheet.hairlineWidth },
-  scan: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.xl },
-  scanIcon: { width: 48, height: 48, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  macro: { gap: Space.xs },
+  shrink: { flexShrink: 1 },
+  log: { flexDirection: 'row', gap: Space.sm },
+  scan: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.sm,
+    minHeight: 56,
+    paddingHorizontal: Space.lg,
+    borderRadius: Radius.pill,
+  },
+  round: { width: 56, height: 56, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   picture: { width: PICTURE, height: PICTURE, borderRadius: Radius.md },
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   mealHeadPad: { padding: Space.lg },
@@ -438,8 +393,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Space.xs,
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   pill: {

@@ -8,7 +8,7 @@ import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import { AppText, Button, EmptyState, ErrorState, IconButton, LoadingState, SegmentedControl } from '@/components/ui';
 import { NutritionSummary, VerificationBadge } from '@/features/food/components';
 import {
-  dateLabel,
+  dateLabel, diaryOn,
   defaultMealFor,
   formatGrams,
   isMealType,
@@ -73,7 +73,7 @@ function ProductDetail({ product, initialMeal, date }: { product: ProductRecord;
             />
             <IconButton
               icon={isFav ? 'star' : 'star-outline'}
-              color={isFav ? 'warning' : 'text'}
+              color={isFav ? 'gold' : 'text'}
               label={isFav ? 'Remove from favorites' : 'Add to favorites'}
               onPress={() => setFavorite.mutate({ id: product.id, favorite: !isFav })}
             />
@@ -114,7 +114,7 @@ function ProductDetail({ product, initialMeal, date }: { product: ProductRecord;
           portion.quantity != null &&
           log.mutate(
             { product, quantity: portion.quantity, unit: portion.unit, mealType: meal, localDate: date },
-            { onSuccess: () => router.dismissTo('/food') },
+            { onSuccess: () => router.dismissTo(diaryOn(date)) },
           )
         }
         disabled={portion.quantity == null}

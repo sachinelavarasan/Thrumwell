@@ -66,10 +66,10 @@ function accessibleName(el: ReactTestInstance): string {
 describe('accessibility', () => {
   // [url, a button that only appears once the screen's data has loaded, minimum buttons]
   it.each([
-    ['/', /Log food for breakfast/i, 8],
+    ['/', /^Breakfast, .+ Idli$/i, 8],
     ['/food', /Add food to breakfast/i, 8],
     ['/activity', /^Log strength$/, 4],
-    ['/progress', /Weight history/, 5],
+    ['/progress', /^Weekly report$/, 5],
     ['/profile', /Your details/, 9],
     ['/settings/data', /Erase all data/, 4],
   ] as [string, RegExp, number][])('every button on %s has a spoken name', async (url, ready, min) => {

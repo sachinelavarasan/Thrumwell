@@ -13,9 +13,10 @@ import {
   Icon,
   IconButton,
   LoadingState,
-  MetricCard,
+  StatRow,
   Surface,
 } from '@/components/ui';
+import { Splits } from '@/features/activity/overview';
 import { dateLabel, todayLocal } from '@/features/food/format';
 import { useSettings } from '@/features/settings/use-settings';
 import { RecordBadges } from '@/features/workouts/components';
@@ -44,6 +45,7 @@ export default function WorkoutDetailScreen() {
   const w = workout.data;
   const imported = w ? isImportedWorkout(w) : false;
   const tracked = w ? isTrackedWorkout(w) : false;
+  const distanceKm = w?.blocks[0]?.sets[0]?.distanceKm ?? null;
   const editable = !imported && !tracked;
   const route = useWorkoutRoute(workoutId, tracked);
   const edit = () =>
@@ -91,16 +93,12 @@ export default function WorkoutDetailScreen() {
             {dateLabel(w.localDate, todayLocal())} ·{' '}
             {new Date(w.startedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
           </AppText>
-          <View style={styles.metrics}>
-            <MetricCard label="Duration" value={formatDuration(w.durationMin)} icon="timer-outline" color="activity" />
-            <MetricCard
-              label="Burned (est.)"
-              value={w.estCalories.toLocaleString('en-US')}
-              unit="kcal"
-              icon="fire"
-              color="calories"
-            />
-          </View>
+          <StatRow
+            items={[
+              { label: 'Duration', value: formatDuration(w.durationMin), icon: 'timer-outline', color: 'activity' },
+              { label: 'Burned (est.)', value: w.estCalories.toLocaleString('en-US'), unit: 'kcal', icon: 'fire', color: 'calories' },
+            ]}
+          />
 
           {route.data ? (
             <Surface style={styles.block}>
@@ -108,6 +106,7 @@ export default function WorkoutDetailScreen() {
               <RouteMap route={route.data} />
             </Surface>
           ) : null}
+          {route.data && distanceKm ? <Splits route={route.data} distanceKm={distanceKm} /> : null}
 
           {w.type === 'cardio' ? (
             <CardioDetails w={w} />
@@ -243,7 +242,6 @@ function CardioDetails({ w }: { w: WorkoutDetail }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
-  metrics: { flexDirection: 'row', gap: Space.sm },
   block: { gap: Space.sm },
   setNo: { width: 24 },
 });

@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { router } from 'expo-router';
+import { router, useScrollToTop } from 'expo-router';
 
-import { useTabBarInset } from '@/components/layout/glass-tab-bar';
 import { IconButton } from '@/components/ui/icon-button';
 import { AppText } from '@/components/ui/text';
 import { useOnboarded } from '@/features/profile/queries';
@@ -20,22 +19,33 @@ export function ScreenContainer({
   scroll = true,
   edges = ['top'],
   scrollEnabled = true,
+  page,
 }: {
   children: ReactNode;
   scroll?: boolean;
   /** Pause scrolling, e.g. while a child handles its own vertical drag. */
   scrollEnabled?: boolean;
   edges?: Edge[];
+  /** The section on screen, for a screen that switches between several: a new one starts at the top. */
+  page?: string;
 }) {
   const { colors } = useTheme();
-  // Tab screens scroll their last item clear of the floating glass tab bar.
-  const tabInset = useTabBarInset();
-  const body = <View style={[styles.column, !scroll && tabInset ? { paddingBottom: tabInset } : null]}>{children}</View>;
+  // Tapping the current tab again returns to the top.
+  const scroller = useRef<ScrollView>(null);
+  useScrollToTop(scroller);
+  const shown = useRef(page);
+  useEffect(() => {
+    if (shown.current === page) return;
+    shown.current = page;
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [page]);
+  const body = <View style={styles.column}>{children}</View>;
   return (
     <SafeAreaView edges={edges} style={[styles.root, { backgroundColor: colors.background }]}>
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[styles.scroll, tabInset ? { paddingBottom: tabInset + Space.lg } : null]}
+          ref={scroller}
+          contentContainerStyle={styles.scroll}
           scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"

@@ -8,7 +8,6 @@ import ExerciseLibraryScreen from '@/app/exercise/index';
 import WorkoutDetailScreen from '@/app/workout/[workoutId]';
 import CardioWorkoutScreen from '@/app/workout/cardio';
 import NewWorkoutScreen from '@/app/workout/new';
-import WorkoutHistoryScreen from '@/app/workout/history';
 import StrengthWorkoutScreen from '@/app/workout/strength';
 import { eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
 
@@ -19,7 +18,6 @@ const routes = {
   'workout/new': NewWorkoutScreen,
   'workout/strength': StrengthWorkoutScreen,
   'workout/cardio': CardioWorkoutScreen,
-  'workout/history': WorkoutHistoryScreen,
   'workout/[workoutId]': WorkoutDetailScreen,
   'exercise/index': ExerciseLibraryScreen,
   'exercise/[exerciseId]': ExerciseDetailScreen,
@@ -252,13 +250,19 @@ describe('history', () => {
     expect(await screen.findByText('Longest yet')).toBeTruthy();
     expect(screen.getByLabelText('Distance: 2.25 km')).toBeTruthy();
     expect(await screen.findByRole('image', { name: /Route map/ })).toBeTruthy();
-    expect(screen.getByText('Pace by kilometre')).toBeTruthy();
-    expect(screen.getByText(/Your fastest was kilometre 2/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Last 2 runs: .* 2 km, .* 2.25 km$/)).toBeTruthy();
-    expect(screen.getByLabelText('Workouts: 1')).toBeTruthy();
+    // Its own card, so it isn't listed a second time.
+    expect(screen.queryByText("Today's workouts")).toBeNull();
 
-    fireEvent.press(screen.getByRole('button', { name: /your longest run yet/ }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Week' }));
+    expect(await screen.findByLabelText('Workouts: 1')).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Month' }));
+    expect(await screen.findByLabelText(/^Last 2 runs: .* 2 km, .* 2.25 km$/)).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('radio', { name: 'Today' }));
+    fireEvent.press(await screen.findByRole('button', { name: /your longest run yet/ }));
     await waitFor(() => expect(router.getPathname()).toBe(`/workout/${id}`));
+    expect(await screen.findByText('Pace by kilometre')).toBeTruthy();
+    expect(screen.getByText(/Your fastest was kilometre 2/)).toBeTruthy();
   });
 
   it('activity tab: a run logged by hand shows no route, time of day or splits', async () => {
@@ -278,28 +282,18 @@ describe('history', () => {
     for (const absent of ['Longest yet', 'Pace by kilometre', 'Run distance']) expect(screen.queryByText(absent)).toBeNull();
     expect(screen.queryByRole('image', { name: /Route map/ })).toBeNull();
 
-    fireEvent.press(screen.getByRole('button', { name: 'All history' }));
-    expect(await screen.findByText('Workout history')).toBeTruthy();
   });
 
-  it('shows the calendar and recent workouts; opens, edits and deletes', async () => {
+  it('Month: shows the calendar and workouts; opens, edits and deletes', async () => {
     const handle = onboardedDb();
     const id = logBench(handle, [[5, 60]], todayLocal());
-    handle.repositories.workouts.createCardio({
-      startedAt: eatenAtFor(shiftDate(todayLocal(), -40)),
-      exerciseId: 'ex:cycling',
-      intensity: 'light',
-      durationMin: 45,
-      bodyweightKg: 80,
-    });
     const { Wrapper } = createWrapper(handle);
-    renderRouter(routes, { initialUrl: '/workout/history', wrapper: Wrapper });
+    renderRouter(routes, { initialUrl: '/activity', wrapper: Wrapper });
+    fireEvent.press(await screen.findByRole('radio', { name: 'Month' }));
 
-    // Today's workout appears under the selected day and in Recent.
-    expect((await screen.findAllByText('Bench press (barbell)')).length).toBe(2);
-    expect(screen.getByText('Cycling')).toBeTruthy();
-
-    fireEvent.press(screen.getAllByText('Bench press (barbell)')[0]!);
+    fireEvent.press(await screen.findByRole('button', { name: 'Today, has workouts' }));
+    expect(screen.getByRole('button', { name: 'Whole month' })).toBeTruthy();
+    fireEvent.press(await screen.findByText('Bench press (barbell)'));
     expect(await screen.findByText('5 reps × 60 kg')).toBeTruthy();
 
     fireEvent.press(screen.getByRole('button', { name: 'Edit workout' }));
@@ -310,7 +304,33 @@ describe('history', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Delete workout' }));
     fireEvent.press(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(handle.repositories.workouts.get(id)).toBeNull());
+    // The test router rebuilds the tab when going back, so pick the day again.
+    fireEvent.press(await screen.findByRole('radio', { name: 'Month' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Today' }));
     expect(await screen.findByText('No workouts on this day.')).toBeTruthy();
+  });
+
+  it('Week and Month: older periods list their own workouts', async () => {
+    const handle = onboardedDb();
+    handle.repositories.workouts.createCardio({
+      startedAt: eatenAtFor(shiftDate(todayLocal(), -7)),
+      exerciseId: 'ex:cycling',
+      intensity: 'light',
+      durationMin: 45,
+      bodyweightKg: 80,
+    });
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/activity', wrapper: Wrapper });
+    fireEvent.press(await screen.findByRole('radio', { name: 'Week' }));
+    expect(await screen.findByText('No workouts this week.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Previous week' }));
+    expect(await screen.findByText('Cycling')).toBeTruthy();
+    expect(screen.getByLabelText('Time: 45 min')).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('radio', { name: 'Month' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Previous month' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Previous month' }));
+    expect(await screen.findByText(/^No workouts in /)).toBeTruthy();
   });
 
   it('opens the strength or cardio editor from the chooser', async () => {

@@ -12,16 +12,18 @@ import { useState } from 'react';
 
 import { BarChart, LineChart } from '@/components/charts/charts';
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, DateSelector, ErrorState, ListRow, LoadingState, ProgressBar, Surface } from '@/components/ui';
+import { AppText, ErrorState, ListRow, LoadingState, StatRow, Surface } from '@/components/ui';
+import { DateSelector } from '@/features/calendar/date-selector';
 import { todayLocal } from '@/features/food/format';
 import { calorieTargetFor } from '@/features/goals/day-targets';
 import { useGoal } from '@/features/profile/queries';
-import { ActivityStats, Card, MacroSplit, NutritionAverages, Stats, targetsOf } from '@/features/progress/components';
+import { ActivityStats, Card, MacroSplit, NutritionAverages, targetsOf } from '@/features/progress/components';
 import { formatBodyWeight, formatChange, percent, shortDate } from '@/features/progress/format';
+import { GoalProgress } from '@/features/progress/overview';
 import { useRecordsBetween, useReportDays, useWeighIns } from '@/features/progress/queries';
 import { useSettings } from '@/features/settings/use-settings';
 import { RecordBadges } from '@/features/workouts/components';
-import { monthLabel, monthOf, monthRange, shiftMonth } from '@/features/workouts/format';
+import { monthOf, monthRange } from '@/features/workouts/format';
 
 const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v);
 
@@ -43,12 +45,7 @@ export default function MonthlyReportScreen() {
   return (
     <ScreenContainer>
       <StackHeader title="Monthly report" />
-      <DateSelector
-        label={monthLabel(month)}
-        onPrevious={() => setMonth((m) => shiftMonth(m, -1))}
-        onNext={() => setMonth((m) => shiftMonth(m, 1))}
-        canGoNext={month < current}
-      />
+      <DateSelector unit="month" value={month} onChange={setMonth} />
       {days.isError || weighIns.isError || records.isError ? (
         <ErrorState title="Couldn't build this report" />
       ) : !ready ? (
@@ -106,7 +103,7 @@ function MonthBody({
 
   return (
     <>
-      <Stats
+      <StatRow
         items={[
           {
             label: 'Avg kcal / day',
@@ -146,21 +143,22 @@ function MonthBody({
               {formatBodyWeight(inMonth[inMonth.length - 1]!.trendKg, unit)}
             </AppText>
             <LineChart
-              data={inMonth.map((t) => ({ label: shortDate(t.localDate), value: weightFromKg(t.trendKg, unit) }))}
+              data={inMonth.map((t) => ({ date: t.localDate, label: shortDate(t.localDate), value: weightFromKg(t.trendKg, unit) }))}
               accessibilityLabel={`Weight trend over ${inMonth.length} weigh-ins this month, change ${formatChange(s.weight?.changeKg ?? 0, unit)}`}
             />
           </>
         ) : (
           <AppText variant="bodySecondary">No weigh-ins this month.</AppText>
         )}
-        {progress != null && goal?.targetWeightKg != null ? (
-          <>
-            <ProgressBar value={progress} target={1} color="accent" accessibilityLabel={`Goal ${percent(progress)} complete`} />
-            <AppText variant="caption">
-              Goal {percent(progress)} complete: {formatBodyWeight(goal.startWeightKg!, unit)} →{' '}
-              {formatBodyWeight(goal.targetWeightKg, unit)}
-            </AppText>
-          </>
+        {/* The goal is about today, so earlier months don't claim progress toward it. */}
+        {to >= today && endKg !== null && progress != null && goal?.targetWeightKg != null && goal.startWeightKg != null ? (
+          <GoalProgress
+            startKg={goal.startWeightKg}
+            currentKg={endKg}
+            targetKg={goal.targetWeightKg}
+            progress={progress}
+            unit={unit}
+          />
         ) : null}
       </Card>
 

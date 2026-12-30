@@ -8,8 +8,13 @@ import { Brand, type ColorToken } from '@/theme/tokens';
 /** Height of the mark relative to its width. */
 export const BRAND_MARK_RATIO = 624 / 655;
 
-/** The Thrumwell "T" as vectors, so it stays sharp at any size. Decorative: name the app in text beside it. */
-export function BrandMark({ width }: { width: number }) {
+/**
+ * The Thrumwell "T" as vectors, so it stays sharp at any size. Decorative: name the app in text beside it.
+ * `part` draws one of its two leaves, in the place it has in the whole mark. `color` replaces the gradients.
+ */
+export function BrandMark({ width, part, color }: { width: number; part?: 'crossbar' | 'stem'; color?: ColorToken }) {
+  const { colors } = useTheme();
+  const flat = color && colors[color];
   return (
     <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
       <Svg width={width} height={width * BRAND_MARK_RATIO} viewBox="205 238 655 624">
@@ -25,11 +30,18 @@ export function BrandMark({ width }: { width: number }) {
             ))}
           </LinearGradient>
         </Defs>
-        <Path
-          fill="url(#crossbar)"
-          d="M205 522C212 360 310 254 465 254H740Q820 254 860 238C852 370 770 465 645 465H430Q280 467 205 522Z"
-        />
-        <Path fill="url(#stem)" d="M645 471C642 520 637 560 633 600C625 750 510 858 357 862V710C357 580 470 476 645 471Z" />
+        {part === 'stem' ? null : (
+          <Path
+            fill={flat ?? 'url(#crossbar)'}
+            d="M205 522C212 360 310 254 465 254H740Q820 254 860 238C852 370 770 465 645 465H430Q280 467 205 522Z"
+          />
+        )}
+        {part === 'crossbar' ? null : (
+          <Path
+            fill={flat ?? 'url(#stem)'}
+            d="M645 471C642 520 637 560 633 600C625 750 510 858 357 862V710C357 580 470 476 645 471Z"
+          />
+        )}
       </Svg>
     </View>
   );

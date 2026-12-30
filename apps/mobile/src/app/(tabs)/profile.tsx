@@ -7,23 +7,24 @@ import { StyleSheet, View } from 'react-native';
 import { ScreenContainer } from '@/components/layout/screen';
 import {
   AppText,
+  BentoGrid,
   Button,
   ErrorState,
   Icon,
   IconButton,
   ListRow,
   LoadingState,
-  PressableScale,
   Reveal,
   SectionHeader,
   Surface,
-  type IconName,
+  Tile,
 } from '@/components/ui';
 import { useDatabase } from '@/database/context';
 import { useOptionalProfiles } from '@/database/profiles-context';
+import { useGatewayUrl } from '@/features/analyze/queries';
 import { dateLabel, todayLocal } from '@/features/food/format';
 import { useCustomFoods, useTemplates } from '@/features/food/queries';
-import { Journey } from '@/features/profile/journey';
+import { Journey, weightToGo } from '@/features/profile/journey';
 import { ACTIVITY_LABEL, formatInt, SEX_LABEL } from '@/features/profile/labels';
 import { PlanCard } from '@/features/profile/plan-card';
 import { useCurrentWeightKg, useGoal, useProfile } from '@/features/profile/queries';
@@ -31,9 +32,10 @@ import { useWeighIns } from '@/features/progress/queries';
 import { useReminders } from '@/features/reminders/queries';
 import { useSettings } from '@/features/settings/use-settings';
 import { useTheme } from '@/theme/theme-provider';
-import { Radius, Space, type ColorToken } from '@/theme/tokens';
+import { Radius, Space } from '@/theme/tokens';
 
 const editGoals = () => router.push('/settings/goals');
+const editDailyGoals = () => router.push('/settings/daily-goals');
 
 /** Who you are, where you are heading, and the daily plan that gets you there. */
 function YouAndPlan() {
@@ -50,18 +52,19 @@ function YouAndPlan() {
 
   const p = profile.data;
   const { weightUnit: wu, heightUnit: hu } = settings.data;
+  const trendKg = weightTrend(weighIns.data).at(-1)?.trendKg ?? weight.data;
   const facts = [
     SEX_LABEL[p.sex],
     `${ageFromBirthYear(p.birthYear)} years`,
-    `${lengthFromCm(p.heightCm, hu)} ${hu}`,
-    `${weightFromKg(weight.data, wu)} ${wu}`,
+    `${lengthFromCm(p.heightCm, hu)}\u00a0${hu}`,
+    // With a goal weight, the line below already says where you are now.
+    ...(weightToGo(goal.data, trendKg, wu) === null ? [`${weightFromKg(weight.data, wu)} ${wu}`] : []),
   ].join(' · ');
-  const trendKg = weightTrend(weighIns.data).at(-1)?.trendKg ?? weight.data;
 
   return (
     <>
       <Reveal>
-        <Surface style={styles.identity}>
+        <View style={styles.identity}>
           <View style={[styles.avatar, { backgroundColor: colors.accentMuted }]}>
             {p.name.trim() ? (
               <AppText variant="title" color="accent">
@@ -76,9 +79,7 @@ function YouAndPlan() {
               {p.name || 'You'}
             </AppText>
             <AppText variant="bodySecondary">{facts}</AppText>
-            <AppText variant="caption" color="accent">
-              {ACTIVITY_LABEL[p.activityLevel].label}
-            </AppText>
+            <AppText variant="bodySecondary">{ACTIVITY_LABEL[p.activityLevel].label}</AppText>
           </View>
           <IconButton
             icon="pencil-outline"
@@ -87,7 +88,7 @@ function YouAndPlan() {
             color="accent"
             filled
           />
-        </Surface>
+        </View>
       </Reveal>
 
       <Reveal index={1}>
@@ -102,39 +103,7 @@ function YouAndPlan() {
   );
 }
 
-function Tile({
-  icon,
-  color = 'textSecondary',
-  value,
-  label,
-  onPress,
-}: {
-  icon: IconName;
-  color?: ColorToken;
-  value: string;
-  label: string;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}`}
-      onPress={onPress}
-      outerStyle={styles.tileSlot}
-      style={[styles.tile, { backgroundColor: colors.surface }]}>
-      <Icon name={icon} size={22} color={color} />
-      <View>
-        <AppText variant="metric" numeric numberOfLines={1} adjustsFontSizeToFit>
-          {value}
-        </AppText>
-        <AppText variant="bodySecondary">{label}</AppText>
-      </View>
-    </PressableScale>
-  );
-}
-
-/** What is set up, at a glance. Colour only when something is on. */
+/** What is set up, at a glance: the two goals you meet every day, then everything else as a list. */
 function SetUp() {
   const settings = useSettings().data;
   const reminders = useReminders().data;
@@ -142,61 +111,57 @@ function SetUp() {
   const custom = useCustomFoods().data;
   const steps = settings?.dailyStepsGoal ?? 0;
   const water = settings?.dailyWaterGoalMl ?? 0;
-  const health = settings?.healthConnectEnabled ?? false;
   const on = reminders ? Object.values(reminders).filter((r) => r.enabled).length : 0;
   const goalValue = (n: number, text: string) => (!settings ? '—' : n > 0 ? text : 'No goal');
-  const addFood = () => router.push('/food/add');
+  const openFood = (tab: 'foods' | 'meals') => router.navigate({ pathname: '/food', params: { tab } });
   return (
-    <View>
-      <SectionHeader title="Set up" />
-      <View style={styles.tiles}>
-        <View style={styles.tileRow}>
+    <View style={styles.group}>
+      <View>
+        <SectionHeader title="Daily goals" actionLabel="Edit goals" onAction={editDailyGoals} />
+        <BentoGrid>
           <Tile
             icon="shoe-print"
             label="Steps a day"
             value={goalValue(steps, formatInt(steps))}
-            onPress={editGoals}
-            {...(steps > 0 ? { color: 'activity' as const } : {})}
+            onPress={editDailyGoals}
+            tone={steps > 0 ? 'activity' : 'neutral'}
           />
           <Tile
             icon="cup-water"
             label="Water a day"
             value={goalValue(water, `${water / 1000} L`)}
-            onPress={editGoals}
-            {...(water > 0 ? { color: 'water' as const } : {})}
+            onPress={editDailyGoals}
+            tone={water > 0 ? 'water' : 'neutral'}
           />
-        </View>
-        <View style={styles.tileRow}>
-          <Tile
-            icon="bell-outline"
-            label="Reminders"
-            value={!reminders ? '—' : on > 0 ? `${on} on` : 'Off'}
-            onPress={() => router.push('/settings/reminders')}
-            {...(on > 0 ? { color: 'accent' as const } : {})}
-          />
-          <Tile
-            icon="heart-pulse"
-            label="Health Connect"
-            value={!settings ? '—' : health ? 'On' : 'Off'}
-            onPress={() => router.push('/settings/health')}
-            {...(health ? { color: 'coral' as const } : {})}
-          />
-        </View>
-        <View style={styles.tileRow}>
-          <Tile
-            icon="bookmark-outline"
-            label="Saved meals"
-            value={templates ? String(templates.length) : '—'}
-            onPress={addFood}
-          />
-          <Tile
-            icon="silverware-fork-knife"
-            label="Custom foods"
-            value={custom ? String(custom.length) : '—'}
-            onPress={addFood}
-          />
-        </View>
+        </BentoGrid>
       </View>
+      <Surface padded={false}>
+        <ListRow
+          title="Reminders"
+          icon="bell-outline"
+          value={!reminders ? '—' : on > 0 ? `${on} on` : 'Off'}
+          onPress={() => router.push('/settings/reminders')}
+        />
+        <ListRow
+          title="Health Connect"
+          icon="heart-pulse"
+          value={!settings ? '—' : settings.healthConnectEnabled ? 'On' : 'Off'}
+          onPress={() => router.push('/settings/health')}
+        />
+        <ListRow
+          title="Saved meals"
+          icon="bookmark-outline"
+          value={templates ? String(templates.length) : '—'}
+          onPress={() => openFood('meals')}
+        />
+        <ListRow
+          title="Custom foods"
+          icon="silverware-fork-knife"
+          value={custom ? String(custom.length) : '—'}
+          onPress={() => openFood('foods')}
+          last
+        />
+      </Surface>
     </View>
   );
 }
@@ -212,7 +177,7 @@ function Backup() {
         <View style={styles.backupHead}>
           <Icon name={done ? 'check-circle' : 'alert-circle-outline'} color={done ? 'accent' : 'warning'} />
           <View style={styles.flex}>
-            <AppText variant="h2">
+            <AppText variant="h3">
               {done ? `Backed up: ${dateLabel(toLocalDate(last))}` : 'No backup saved from this phone yet'}
             </AppText>
             <AppText variant="bodySecondary" color={done ? 'textSecondary' : 'text'}>
@@ -242,6 +207,7 @@ function Backup() {
 function More() {
   const { schemaVersion } = useDatabase();
   const settings = useSettings().data;
+  const gateway = useGatewayUrl();
   const profilesCtx = useOptionalProfiles();
   const count = profilesCtx?.profiles.length ?? 0;
   const units = settings
@@ -251,18 +217,20 @@ function More() {
     <View>
       <SectionHeader title="More" />
       <Surface padded={false}>
-        <ListRow title="Units & calendar" value={units} onPress={() => router.push('/settings/units')} />
+        <ListRow title="Units & calendar" icon="ruler" value={units} onPress={() => router.push('/settings/units')} />
         <ListRow
           title="Accounts"
+          icon="account-multiple-outline"
           value={count > 1 ? `${profilesCtx!.activeProfile.name} · ${count}` : (profilesCtx?.activeProfile.name ?? 'Default')}
           onPress={() => router.push('/settings/profiles')}
         />
         <ListRow
           title="Photo analysis"
-          value={settings?.aiGatewayUrl ? 'Custom gateway' : 'Standard gateway'}
+          icon="camera-outline"
+          value={gateway === undefined ? '—' : gateway === null ? 'Not set up' : settings?.aiGatewayUrl ? 'Custom gateway' : 'On'}
           onPress={() => router.push('/settings/ai')}
         />
-        <ListRow title="Privacy policy" onPress={() => router.push('/about/privacy')} last />
+        <ListRow title="Privacy policy" icon="shield-check-outline" onPress={() => router.push('/about/privacy')} last />
       </Surface>
       <AppText variant="caption" color="textTertiary" style={styles.version}>
         Version {Constants.expoConfig?.version ?? '—'} · database v{schemaVersion}
@@ -288,19 +256,9 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: Space.lg, padding: Space.xl, borderRadius: Radius.xl - 4 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: Space.lg },
   avatar: { width: 64, height: 64, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
-  tiles: { gap: Space.md },
-  tileRow: { flexDirection: 'row', gap: Space.md },
-  tileSlot: { flex: 1 },
-  tile: {
-    flexGrow: 1,
-    minHeight: 124,
-    borderRadius: Radius.lg,
-    padding: Space.lg,
-    justifyContent: 'space-between',
-    gap: Space.md,
-  },
+  group: { gap: Space.md },
   backup: { gap: Space.lg },
   backupHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Space.md },
   backupActions: { flexDirection: 'row', gap: Space.md },

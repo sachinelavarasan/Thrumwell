@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "thrumwell",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.thrumwell.app"
@@ -51,9 +51,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#062D25",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 220
+          "backgroundColor": "#F8F9F3",
+          "image": "./assets/images/splash-mark.png",
+          "imageWidth": 120
         }
       ],
       [

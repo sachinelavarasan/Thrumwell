@@ -8,7 +8,7 @@
  * states the numbers in words.
  */
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent, useWindowDimensions } from 'react-native';
 import { BarChart as GBarChart, LineChart as GLineChart, PieChart as GPieChart } from 'react-native-gifted-charts';
 
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -19,6 +19,8 @@ import { FontFamily, Radius, Space, type ColorToken } from '@/theme/tokens';
 export interface ChartPoint {
   label: string;
   value: number;
+  /** 'YYYY-MM-DD'. When every point has one, a line chart spaces points by the days between them. */
+  date?: string;
   /** Optional full label for tooltips (e.g. "Mon, 12 May"). */
   detailLabel?: string;
 }
@@ -30,23 +32,62 @@ function useWidth() {
   return { width, onLayout: (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width)) };
 }
 
-/** Keep at most ~6 x labels so they never collide. */
-function thinLabels(data: readonly ChartPoint[], max = 6): string[] {
-  if (data.length <= max) return data.map((d) => d.label);
-  const step = Math.ceil(data.length / max);
-  return data.map((d, i) => (i % step === 0 || i === data.length - 1 ? d.label : ''));
-}
-
-/** Round axis bounds so labels read cleanly. */
-function niceRange(values: readonly number[]): { offset: number; max: number } {
+/**
+ * Line-chart bounds in two to four equal whole steps (1/2/5×10ⁿ), so every
+ * grid line sits exactly on the number printed beside it. Picks the tightest
+ * fit, and of equal fits the one with more lines.
+ */
+export function niceRange(values: readonly number[]): { offset: number; max: number; sections: number } {
   const lo = Math.min(...values);
   const hi = Math.max(...values);
-  const span = Math.max(hi - lo, Math.abs(hi) * 0.02, 1);
-  const pad = span * 0.25;
-  const step = span > 50 ? 10 : span > 10 ? 5 : 1;
-  const offset = Math.max(0, Math.floor((lo - pad) / step) * step);
-  const top = Math.ceil((hi + pad) / step) * step;
-  return { offset, max: Math.max(step, top - offset) };
+  const pad = Math.max(hi - lo, Math.abs(hi) * 0.02, 1) * 0.1;
+  let best: { offset: number; max: number; sections: number } | null = null;
+  for (let mag = 1; !best; mag *= 10) {
+    for (const step of [mag, 2 * mag, 5 * mag]) {
+      const offset = Math.max(0, Math.floor((lo - pad) / step) * step);
+      for (const sections of [4, 3, 2]) {
+        const max = step * sections;
+        if (offset + max >= hi + pad && (!best || max < best.max)) best = { offset, max, sections };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Which points get a label under them: always the last, then back in equal
+ * steps, and only as many as fit side by side.
+ */
+export function labelIndexes(count: number, room: number, labelWidth: number, cap = 6): number[] {
+  if (count <= 1) return count === 1 ? [0] : [];
+  const most = Math.max(2, Math.min(count, cap, Math.floor(room / labelWidth)));
+  const step = Math.ceil((count - 1) / (most - 1));
+  return Array.from({ length: count }, (_, i) => i).filter((i) => (count - 1 - i) % step === 0);
+}
+
+const DAY_MS = 86_400_000;
+
+/** Days from the first point to each point; null when there are no dates or no time between them. */
+export function dayOffsets(data: readonly { date?: string }[]): number[] | null {
+  const days = data.map((d) => (d.date ? Date.parse(`${d.date}T00:00:00Z`) / DAY_MS : NaN));
+  if (days.length < 2 || days.some(Number.isNaN)) return null;
+  const offsets = days.map((d) => d - days[0]!);
+  return offsets[offsets.length - 1]! > 0 && offsets.every((o, i) => i === 0 || o >= offsets[i - 1]!) ? offsets : null;
+}
+
+/**
+ * Labels for unevenly spaced points: the first, the last, and any between
+ * that keep `gap` clear on both sides. `centres` run left to right.
+ */
+export function spacedLabelIndexes(centres: readonly number[], gap: number): number[] {
+  const last = centres.length - 1;
+  if (last < 0) return [];
+  if (last === 0 || centres[last]! - centres[0]! < gap) return [last];
+  const shown = [last];
+  for (let i = last - 1; i > 0; i--) {
+    if (centres[shown[0]!]! - centres[i]! >= gap && centres[i]! - centres[0]! >= gap) shown.unshift(i);
+  }
+  return [0, ...shown];
 }
 
 /**
@@ -79,12 +120,62 @@ function useAxisStyle() {
       rulesColor: colors.border,
       rulesType: 'solid' as const,
       yAxisTextStyle: text,
-      xAxisLabelTextStyle: text,
+      // Charts draw their own labels with `AxisLabels`.
+      xAxisLabelsHeight: 0,
       yAxisLabelWidth: Y_LABEL_WIDTH,
       noOfSections: 3,
       disableScroll: true,
     },
   };
+}
+
+/**
+ * The labels under a chart. The library shortens its own to "…" when bars are
+ * thin and clips them at both ends, so they are drawn here. `centre` is where
+ * a point sits, from the chart's left edge.
+ */
+function AxisLabels({
+  data,
+  width,
+  room,
+  cap,
+  uneven,
+  centre,
+}: {
+  data: readonly ChartPoint[];
+  width: number;
+  room: number;
+  cap?: number;
+  /** Points sit at irregular distances. */
+  uneven?: boolean;
+  centre: (i: number) => number;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const labelWidth = Math.ceil((Math.max(0, ...data.map((d) => d.label.length)) * 6.5 + Space.sm) * fontScale);
+  const shown = uneven
+    ? spacedLabelIndexes(
+        data.map((_, i) => centre(i)),
+        Math.max(labelWidth, room / 6),
+      )
+    : labelIndexes(data.length, room, labelWidth, cap);
+  return (
+    <View style={{ height: Math.ceil(18 * fontScale) }}>
+      {shown.map((i) => (
+        <AppText
+          key={i}
+          variant="caption"
+          color="textTertiary"
+          align="center"
+          numberOfLines={1}
+          style={[
+            styles.axisLabel,
+            { left: Math.min(Math.max(0, centre(i) - labelWidth / 2), width - labelWidth), width: labelWidth },
+          ]}>
+          {data[i]!.label}
+        </AppText>
+      ))}
+    </View>
+  );
 }
 
 export function BarChart({
@@ -124,7 +215,6 @@ export function BarChart({
   };
 
   const maxV = Math.max(1, target ?? 0, ...data.map((d) => d.value));
-  const labels = thinLabels(data, 8);
   const inspected = activeIdx != null ? data[activeIdx] : null;
 
   return (
@@ -142,30 +232,32 @@ export function BarChart({
         </View>
       ) : null}
       {width > 0 ? (
-        <GBarChart
-          {...common}
-          data={data.map((d, i) => ({
-            value: Math.max(0, d.value),
-            label: labels[i],
-            frontColor: fill(i),
-            onPress: interactive ? () => setSelected((prev) => (prev === i ? null : i)) : undefined,
-          }))}
-          width={plot}
-          height={height}
-          barWidth={barWidth}
-          spacing={Math.max(2, slot - barWidth)}
-          initialSpacing={(slot - barWidth) / 2}
-          endSpacing={0}
-          barBorderTopLeftRadius={6}
-          barBorderTopRightRadius={6}
-          maxValue={niceBarMax(maxV, common.noOfSections)}
-          formatYLabel={(l) => formatAxisNumber(Number(l))}
-          hideRules
-          showReferenceLine1={target != null && target > 0}
-          referenceLine1Position={target ?? 0}
-          referenceLine1Config={{ color: colors.textTertiary, dashWidth: 4, dashGap: 4, thickness: 1 }}
-          isAnimated={false}
-        />
+        <View>
+          <GBarChart
+            {...common}
+            data={data.map((d, i) => ({
+              value: Math.max(0, d.value),
+              frontColor: fill(i),
+              onPress: interactive ? () => setSelected((prev) => (prev === i ? null : i)) : undefined,
+            }))}
+            width={plot}
+            height={height}
+            barWidth={barWidth}
+            spacing={Math.max(2, slot - barWidth)}
+            initialSpacing={(slot - barWidth) / 2}
+            endSpacing={0}
+            barBorderTopLeftRadius={6}
+            barBorderTopRightRadius={6}
+            maxValue={niceBarMax(maxV, common.noOfSections)}
+            formatYLabel={(l) => formatAxisNumber(Number(l))}
+            hideRules
+            showReferenceLine1={target != null && target > 0}
+            referenceLine1Position={target ?? 0}
+            referenceLine1Config={{ color: colors.textTertiary, type: 'dashed', dashWidth: 4, dashGap: 4, thickness: 1.5 }}
+            isAnimated={false}
+          />
+          <AxisLabels data={data} width={width} room={plot} cap={8} centre={(i) => Y_LABEL_WIDTH + slot * (i + 0.5)} />
+        </View>
       ) : (
         <View style={{ height: height + 24 }} />
       )}
@@ -199,81 +291,100 @@ export function LineChart({
   const values = data.map((d) => d.value);
   if (readings) values.push(...readings);
   if (target != null && target > 0) values.push(target);
-  const range = values.length ? niceRange(values) : { offset: 0, max: 1 };
-  const labels = thinLabels(data);
+  const range = values.length ? niceRange(values) : { offset: 0, max: 1, sections: 1 };
   const edge = 12;
-  const spacing = data.length > 1 ? (plot - 2 * edge) / (data.length - 1) : 0;
-
+  const inner = plot - 2 * edge;
+  const spacing = data.length > 1 ? inner / (data.length - 1) : 0;
+  const days = dayOffsets(data);
+  // The library places points by `x` when they all have one.
+  const at = (i: number) => (days ? { x: days[i]! } : {});
+  const centre = (i: number) =>
+    data.length < 2 ? plot / 2 : edge + (days ? (days[i]! / days[days.length - 1]!) * inner : i * spacing);
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel} onLayout={onLayout}>
       {width > 0 && data.length > 0 ? (
-        <GLineChart
-          {...common}
-          data={data.map((d, i) => ({
-            value: d.value,
-            label: labels[i],
-            detailLabel: d.detailLabel ?? d.label,
-          }))}
-          width={plot}
-          height={height}
-          spacing={spacing}
-          initialSpacing={data.length > 1 ? edge : plot / 2}
-          endSpacing={edge}
-          yAxisOffset={range.offset}
-          maxValue={range.max}
-          color={colors[color]}
-          thickness={2.5}
-          curved
-          areaChart
-          startFillColor={colors[color]}
-          endFillColor={colors[color]}
-          startOpacity={0.18}
-          endOpacity={0}
-          dataPointsColor={colors[color]}
-          dataPointsRadius={3.5}
-          hideDataPoints1={!!readings || data.length > 16}
-          {...(readings
-            ? {
-                data2: readings.map((value) => ({ value })),
-                color2: 'transparent',
-                thickness2: 0,
-                startOpacity2: 0,
-                endOpacity2: 0,
-                dataPointsColor2: colors.textTertiary,
-                dataPointsRadius2: 2.5,
-              }
-            : {})}
-          formatYLabel={(l) => String(Math.round(Number(l) * 10) / 10)}
-          showReferenceLine1={target != null && target > 0}
-          referenceLine1Position={target ?? 0}
-          referenceLine1Config={{ color: colors[targetColor], dashWidth: 4, dashGap: 4, thickness: 1 }}
-          pointerConfig={{
-            pointerStripColor: colors.border,
-            pointerStripWidth: 1,
-            pointerColor: colors[color],
-            radius: 5,
-            pointerLabelWidth: 112,
-            pointerLabelHeight: 42,
-            activatePointersOnLongPress: false,
-            autoAdjustPointerLabelPosition: true,
-            pointerLabelComponent: (items: { value?: number; detailLabel?: string }[]) => {
-              const item = items[0];
-              if (!item || item.value == null) return null;
-              return (
-                <View style={[styles.pointerCard, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-                  <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-                    {item.detailLabel ?? ''}
-                  </AppText>
-                  <AppText variant="bodyStrong" color="text" numeric numberOfLines={1}>
-                    {Math.round(item.value * 10) / 10}
-                    {unit ? ` ${unit}` : ''}
-                  </AppText>
-                </View>
-              );
-            },
-          }}
-          isAnimated={false}
-        />
+        <>
+          <GLineChart
+            {...common}
+            data={data.map((d, i) => ({
+              ...at(i),
+              value: d.value,
+              detailLabel: d.detailLabel ?? d.label,
+            }))}
+            width={plot}
+            height={height}
+            spacing={spacing}
+            // Its own scale leaves no room at the end and cuts the last point off.
+            {...(days ? { xOffset: 0, xScale: inner / days[days.length - 1]! } : {})}
+            initialSpacing={data.length > 1 ? edge : plot / 2}
+            endSpacing={edge}
+            yAxisOffset={range.offset}
+            maxValue={range.max}
+            noOfSections={range.sections}
+            color={colors[color]}
+            thickness={2.5}
+            curved
+            // Gentle, so the line barely passes values that were never recorded.
+            curvature={0.08}
+            areaChart
+            startFillColor={colors[color]}
+            endFillColor={colors[color]}
+            startOpacity={0.18}
+            endOpacity={0}
+            dataPointsColor={colors[color]}
+            dataPointsRadius={3.5}
+            hideDataPoints1={!!readings || data.length > 16}
+            {...(readings
+              ? {
+                  data2: readings.map((value, i) => ({ ...at(i), value })),
+                  color2: 'transparent',
+                  thickness2: 0,
+                  startOpacity2: 0,
+                  endOpacity2: 0,
+                  dataPointsColor2: colors.textTertiary,
+                  dataPointsRadius2: 2.5,
+                }
+              : {})}
+            formatYLabel={(l) => String(Math.round(Number(l) * 10) / 10)}
+            showReferenceLine1={target != null && target > 0}
+            referenceLine1Position={target ?? 0}
+            referenceLine1Config={{ color: colors[targetColor], type: 'dashed', dashWidth: 4, dashGap: 4, thickness: 1.5 }}
+            pointerConfig={{
+              pointerStripColor: colors.border,
+              pointerStripWidth: 1,
+              pointerColor: colors[color],
+              pointer2Color: colors.textTertiary,
+              radius: 5,
+              pointerLabelWidth: 112,
+              pointerLabelHeight: 64,
+              activatePointersOnLongPress: false,
+              autoAdjustPointerLabelPosition: true,
+              pointerLabelComponent: (items: { value?: number; detailLabel?: string }[]) => {
+                const item = items[0];
+                if (!item || item.value == null) return null;
+                return (
+                  <View style={[styles.pointerCard, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+                    <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+                      {item.detailLabel ?? ''}
+                    </AppText>
+                    <AppText variant="bodyStrong" color="text" numeric numberOfLines={1}>
+                      {Math.round(item.value * 10) / 10}
+                      {unit ? ` ${unit}` : ''}
+                    </AppText>
+                  </View>
+                );
+              },
+            }}
+            isAnimated={false}
+          />
+          <AxisLabels
+            data={data}
+            width={width}
+            room={plot}
+            uneven={days !== null}
+            centre={(i) => Y_LABEL_WIDTH + centre(i)}
+          />
+        </>
       ) : (
         <View style={{ height: height + 24 }} />
       )}
@@ -597,6 +708,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 1,
   },
+  axisLabel: { position: 'absolute', top: 0, fontSize: 11 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   donut: { flexDirection: 'row', alignItems: 'center', gap: Space.xl },
   emptyDonut: { borderWidth: 16 },

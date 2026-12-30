@@ -7,7 +7,7 @@ import { AppText } from './text';
 export function SectionHeader({ title, actionLabel, onAction }: { title: string; actionLabel?: string; onAction?: () => void }) {
   return (
     <View style={styles.row}>
-      <AppText variant="h2" accessibilityRole="header">
+      <AppText variant="h2" accessibilityRole="header" style={styles.title}>
         {title}
       </AppText>
       {actionLabel && onAction ? (
@@ -25,7 +25,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    justifyContent: 'space-between',
+    gap: Space.md,
     marginBottom: Space.md,
   },
+  // Fills the row: sized to its own text, Android can round down and drop the last word.
+  title: { flex: 1 },
 });

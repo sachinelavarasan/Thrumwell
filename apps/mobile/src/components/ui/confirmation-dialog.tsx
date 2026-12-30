@@ -46,6 +46,6 @@ export function ConfirmationDialog({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', padding: Space.xxl },
-  sheet: { borderRadius: Radius.lg, padding: Space.xxl, gap: Space.md },
+  sheet: { borderRadius: Radius.xl, padding: Space.xxl, gap: Space.md },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: Space.sm, marginTop: Space.sm },
 });

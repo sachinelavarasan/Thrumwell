@@ -1,9 +1,9 @@
 import type { ErrorBoundaryProps } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { appReady } from '@/components/layout/launch';
 import { AppText, Button, Icon } from '@/components/ui';
 import { ThemeProvider } from '@/theme/theme-provider';
 import { Colors, MaxContentWidth, Space } from '@/theme/tokens';
@@ -17,7 +17,7 @@ import { Colors, MaxContentWidth, Space } from '@/theme/tokens';
 export function AppErrorScreen({ error, retry }: ErrorBoundaryProps) {
   // A crash before the onboarding gate resolves would otherwise leave the splash up.
   useEffect(() => {
-    void SplashScreen.hideAsync();
+    appReady();
   }, []);
 
   return (

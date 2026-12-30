@@ -37,7 +37,7 @@ export default function WeightHistoryScreen() {
   return (
     <ScreenContainer>
       <StackHeader
-        title="Weight history"
+        title="All weigh-ins"
         right={<IconButton icon="plus" label="Log weight" onPress={() => router.push('/weight/log')} />}
       />
       {all.isError ? (
@@ -57,7 +57,7 @@ export default function WeightHistoryScreen() {
               <>
                 <AppText variant="h3">Trend {formatChange(last.trendKg - first.trendKg, unit)}</AppText>
                 <LineChart
-                  data={visible.map((p) => ({ label: shortDate(p.entry.localDate), value: weightFromKg(p.trendKg, unit) }))}
+                  data={visible.map((p) => ({ date: p.entry.localDate, label: shortDate(p.entry.localDate), value: weightFromKg(p.trendKg, unit) }))}
                   accessibilityLabel={`Weight trend from ${formatBodyWeight(first.trendKg, unit)} to ${formatBodyWeight(last.trendKg, unit)} over ${visible.length} weigh-ins`}
                 />
               </>

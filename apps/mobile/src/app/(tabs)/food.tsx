@@ -1,53 +1,90 @@
-import type { MealType } from '@thrumwell/db';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import type { FoodRecord, MealType } from '@thrumwell/db';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useDeferredValue, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, ScreenHeader } from '@/components/layout/screen';
-import { AppText, ErrorState, IconButton, LoadingState, Reveal } from '@/components/ui';
-import { DayTotals, MealCard, ScanCard, WeekStrip } from '@/features/food/diary';
-import { dateLabel, MEAL_LABELS, shiftDate, todayLocal } from '@/features/food/format';
-import { useCopyMeal, useDay, useDiaryWeek } from '@/features/food/queries';
-import { goalForDate, useDayGoal } from '@/features/goals/day-targets';
-import { useGoal } from '@/features/profile/queries';
-import { useSettings } from '@/features/settings/use-settings';
+import {
+  AppText,
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Reveal,
+  SearchInput,
+  SegmentedControl,
+} from '@/components/ui';
+import { DayPicker } from '@/features/calendar/day-picker';
+import { DayTotals, LogActions, MealCard } from '@/features/food/diary';
+import { dateLabel, MEAL_LABELS, todayLocal } from '@/features/food/format';
+import { MyFoods, SavedMeals, SearchResults } from '@/features/food/library';
+import { useCopyMeal, useDay, useTemplates } from '@/features/food/queries';
+import { useDayGoal } from '@/features/goals/day-targets';
 import { nextMealToLog } from '@/features/today/suggestions';
-import { stripDates } from '@/features/today/week-strip';
 import { Space } from '@/theme/tokens';
+
+type Section = 'diary' | 'foods' | 'meals';
+const SECTIONS: { value: Section; label: string }[] = [
+  { value: 'diary', label: 'Diary' },
+  { value: 'foods', label: 'Foods' },
+  { value: 'meals', label: 'Meals' },
+];
+const isSection = (v: unknown): v is Section => SECTIONS.some((s) => s.value === v);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const validDate = (d: string | undefined, today: string) => (d && DATE_RE.test(d) && d <= today ? d : null);
 
 export default function FoodScreen() {
   const today = todayLocal();
-  const params = useLocalSearchParams<{ date?: string }>();
+  // This screen's own params: the global router isn't ready when the app opens straight on a link.
+  const navigation = useNavigation<{ setParams: (p: { date?: string; tab?: string }) => void }>();
+  const params = useLocalSearchParams<{ date?: string; tab?: string }>();
   const [date, setDate] = useState(validDate(params.date, today) ?? today);
-  // Other screens (Today) open the diary on a given day: follow a new param.
-  const [seenParam, setSeenParam] = useState(params.date);
-  if (params.date !== seenParam) {
-    setSeenParam(params.date);
+  const [section, setSection] = useState<Section>(isSection(params.tab) ? params.tab : 'diary');
+  // Other screens open a given day or section: follow new params, then clear them so the same link works again.
+  const asked = `${params.date ?? ''}|${params.tab ?? ''}`;
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
     const requested = validDate(params.date, today);
     if (requested) setDate(requested);
+    if (isSection(params.tab)) setSection(params.tab);
   }
+  useEffect(() => {
+    if (params.date || params.tab) navigation.setParams({ date: undefined, tab: undefined });
+  }, [navigation, params.date, params.tab]);
+
+  return (
+    <ScreenContainer page={section}>
+      <ScreenHeader title="Food" />
+      <SegmentedControl variant="tabs" value={section} options={SECTIONS} onChange={setSection} accessibilityLabel="Food section" />
+      {section !== 'diary' && date !== today ? (
+        <AppText variant="bodySecondary" align="center">
+          Adding to {dateLabel(date)}, the day open in your diary.
+        </AppText>
+      ) : null}
+      {section === 'diary' ? (
+        <Diary date={date} today={today} onDate={setDate} />
+      ) : section === 'foods' ? (
+        <Foods date={date} />
+      ) : (
+        <Meals date={date} onDiary={() => setSection('diary')} />
+      )}
+    </ScreenContainer>
+  );
+}
+
+function Diary({ date, today, onDate }: { date: string; today: string; onDate: (localDate: string) => void }) {
   const day = useDay(date);
   const goal = useDayGoal(date);
   const copy = useCopyMeal();
   const [notice, setNotice] = useState<string | null>(null);
 
-  const settings = useSettings().data;
-  // The same seven days as Today's strip.
-  const dates = stripDates(date, today);
-  const week = useDiaryWeek(dates[0]!, dates[6]!);
-  const baseGoal = useGoal().data;
-  const weekDays = (week.data ?? []).map((d) => ({
-    ...d,
-    target: baseGoal ? goalForDate(baseGoal, settings, d.localDate).goal.calorieTarget : 0,
-  }));
   const nextMeal = date === today && day.data ? nextMealToLog(day.data.meals, new Date().getHours()) : null;
 
   const open = (next: string) => {
     setNotice(null);
-    setDate(next);
+    onDate(next);
   };
 
   const addTo = (mealType: MealType) => router.push({ pathname: '/food/add', params: { meal: mealType, date } });
@@ -59,43 +96,8 @@ export default function FoodScreen() {
     );
 
   return (
-    <ScreenContainer>
-      <ScreenHeader
-        subtitle={dateLabel(date, today)}
-        title="Food"
-        right={
-          <View style={styles.actions}>
-            <IconButton
-              icon="plus"
-              label="Create a custom food"
-              color="accent"
-              filled
-              onPress={() => router.push({ pathname: '/food/custom', params: { date } })}
-            />
-            <IconButton
-              icon="magnify"
-              label="Search foods"
-              color="accent"
-              filled
-              onPress={() => router.push({ pathname: '/food/add', params: { date } })}
-            />
-          </View>
-        }
-      />
-      {weekDays.length > 0 ? (
-        <Reveal>
-          <WeekStrip
-            days={weekDays}
-            selected={date}
-            today={today}
-            onSelect={open}
-            onPrevious={() => open(shiftDate(date, -1))}
-            onNext={() => open(shiftDate(date, 1))}
-          />
-        </Reveal>
-      ) : (
-        <View style={styles.weekPlaceholder} />
-      )}
+    <>
+      <DayPicker date={date} today={today} onChange={open} />
       {day.isError ? (
         <ErrorState title="Couldn't load your diary" message="Your entries are safe on this device. Try again." />
       ) : !day.data ? (
@@ -106,9 +108,11 @@ export default function FoodScreen() {
             <DayTotals totals={day.data.totals} meals={day.data.meals} goal={goal.data} dayKind={goal.kind} />
           </Reveal>
           <Reveal index={2}>
-            <ScanCard
+            <LogActions
               mealType={nextMeal}
-              onPress={() => router.push({ pathname: '/analyze', params: { date, ...(nextMeal ? { meal: nextMeal } : {}) } })}
+              onScan={() => router.push({ pathname: '/analyze', params: { date, ...(nextMeal ? { meal: nextMeal } : {}) } })}
+              onBarcode={() => router.push({ pathname: '/analyze/barcode', params: { date, ...(nextMeal ? { meal: nextMeal } : {}) } })}
+              onSearch={() => router.push({ pathname: '/food/add', params: { date } })}
             />
           </Reveal>
           {notice ? (
@@ -132,12 +136,59 @@ export default function FoodScreen() {
           </Reveal>
         </>
       )}
-    </ScreenContainer>
+    </>
+  );
+}
+
+function Foods({ date }: { date: string }) {
+  const [query, setQuery] = useState('');
+  const deferred = useDeferredValue(query);
+  const create = () => router.push({ pathname: '/food/custom', params: { date, name: query.trim() } });
+  const openFood = (food: FoodRecord) => router.push({ pathname: '/food/[foodId]', params: { foodId: food.id, date } });
+  return (
+    <>
+      <SearchInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search foods"
+        label="Search foods"
+      />
+      {deferred.trim() ? (
+        <SearchResults query={deferred} onOpen={openFood} onCreate={create} />
+      ) : (
+        <MyFoods
+          onOpenFood={openFood}
+          onOpenProduct={(p) => router.push({ pathname: '/food/product/[productId]', params: { productId: p.id, date } })}
+        />
+      )}
+      <Button label="Create custom food" icon="plus" variant="secondary" onPress={create} fullWidth />
+    </>
+  );
+}
+
+function Meals({ date, onDiary }: { date: string; onDiary: () => void }) {
+  const meals = useTemplates();
+  if (meals.isError) return <ErrorState title="Couldn't load your saved meals" message="They are safe on this device. Try again." />;
+  if (!meals.data) return <LoadingState />;
+  if (meals.data.length === 0) {
+    return (
+      <EmptyState
+        icon="bookmark-outline"
+        title="No saved meals yet"
+        message="Eat the same thing often? In your diary, tap Save as meal under a logged meal, then log it again from here."
+        actionLabel="Open diary"
+        onAction={onDiary}
+      />
+    );
+  }
+  return (
+    <SavedMeals
+      meals={meals.data}
+      onOpen={(t) => router.push({ pathname: '/food/template/[templateId]', params: { templateId: t.id, date } })}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   meals: { gap: Space.md },
-  actions: { flexDirection: 'row', gap: Space.xs },
-  weekPlaceholder: { height: 64 },
 });

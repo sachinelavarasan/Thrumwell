@@ -1,5 +1,5 @@
 import type { CardioWorkoutInput, ExerciseKind, Route, StrengthWorkoutInput } from '@thrumwell/db';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useRepositories } from '@/database/context';
 
@@ -7,8 +7,7 @@ export const workoutKeys = {
   root: ['workouts'] as const,
   detail: (id: string) => ['workouts', 'detail', id] as const,
   byDate: (date: string) => ['workouts', 'date', date] as const,
-  recent: (limit: number) => ['workouts', 'recent', limit] as const,
-  days: (from: string, to: string) => ['workouts', 'days', from, to] as const,
+  between: (from: string, to: string) => ['workouts', 'between', from, to] as const,
   weekly: (weeks: number, today: string, startsOn: 0 | 1) => ['workouts', 'weekly', weeks, today, startsOn] as const,
   recordsIn: (id: string) => ['workouts', 'records-in', id] as const,
   route: (id: string) => ['workouts', 'route', id] as const,
@@ -38,14 +37,14 @@ export function useWorkoutsOnDate(date: string) {
   return useQuery({ queryKey: workoutKeys.byDate(date), queryFn: () => workouts.byDate(date) });
 }
 
-export function useRecentWorkouts(limit = 5) {
+/** Every workout in a date range, newest first. */
+export function useWorkoutsBetween(from: string, to: string) {
   const { workouts } = useRepositories();
-  return useQuery({ queryKey: workoutKeys.recent(limit), queryFn: () => workouts.recent(limit) });
-}
-
-export function useWorkoutDays(from: string, to: string) {
-  const { workouts } = useRepositories();
-  return useQuery({ queryKey: workoutKeys.days(from, to), queryFn: () => workouts.daysWithWorkouts(from, to) });
+  return useQuery({
+    queryKey: workoutKeys.between(from, to),
+    queryFn: () => workouts.between(from, to),
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useWeeklyTotals(weeks: number, today: string, startsOn: 0 | 1 = 1) {

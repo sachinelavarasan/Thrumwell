@@ -44,7 +44,7 @@ export function BatteryTip() {
   if (!restricted || dismissed) return null;
 
   return (
-    <Surface muted style={styles.card}>
+    <Surface style={styles.card}>
       <View style={styles.head}>
         <Icon name="battery-alert-variant-outline" size={20} color="warning" />
         <AppText variant="bodyStrong" style={styles.flex}>
@@ -64,7 +64,7 @@ export function BatteryTip() {
       />
       <View style={styles.row}>
         <View style={styles.flex}>
-          <Button label="Tips for my phone" variant="ghost" onPress={() => void Linking.openURL(BRAND_TIPS_URL)} fullWidth />
+          <Button label="Phone tips" variant="ghost" onPress={() => void Linking.openURL(BRAND_TIPS_URL)} fullWidth />
         </View>
         <View style={styles.flex}>
           <Button label="Not now" variant="ghost" onPress={() => setDismissed(true)} fullWidth />

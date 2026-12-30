@@ -1,7 +1,7 @@
-import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { appReady } from '@/components/layout/launch';
 import { Colors } from '@/theme/tokens';
 
 import { openDatabase } from './client';
@@ -43,7 +43,7 @@ export function DatabaseProvider({ dbName, children }: { dbName?: string; childr
   // The app normally hides the splash after the onboarding gate resolves;
   // on failure that never happens, so reveal the error screen here.
   useEffect(() => {
-    if (!state.ok) void SplashScreen.hideAsync();
+    if (!state.ok) appReady();
   }, [state.ok]);
 
   if (!state.ok) {
@@ -61,7 +61,7 @@ export function DatabaseProvider({ dbName, children }: { dbName?: string; childr
 }
 
 const styles = StyleSheet.create({
-  // Plain RN text defaults to black: set the dark palette explicitly.
+  // Plain RN text defaults to black: set the palette explicitly.
   fail: { flex: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: Colors.background },
   title: { fontSize: 20, fontWeight: '700', color: Colors.text },
   body: { fontSize: 15, lineHeight: 21, color: Colors.textSecondary },

@@ -2,11 +2,10 @@ import { macroCalories, type Plan } from '@thrumwell/nutrition-core';
 import { useWatch, type Control } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, FormInput, Surface } from '@/components/ui';
+import { AppText, Button, FormInput, Surface, Tag } from '@/components/ui';
 import { formatInt } from '@/features/profile/labels';
 import type { TargetsFormInput, TargetsFormOutput } from '@/features/profile/schemas';
-import { useTheme } from '@/theme/theme-provider';
-import { Radius, Space } from '@/theme/tokens';
+import { Space } from '@/theme/tokens';
 
 const MACROS: { name: keyof TargetsFormInput; label: string }[] = [
   { name: 'proteinTargetG', label: 'Protein' },
@@ -16,15 +15,8 @@ const MACROS: { name: keyof TargetsFormInput; label: string }[] = [
 ];
 
 export function SourceBadge({ source }: { source: 'suggested' | 'custom' }) {
-  const { colors } = useTheme();
   const suggested = source === 'suggested';
-  return (
-    <View style={[styles.badge, { backgroundColor: suggested ? colors.accentMuted : colors.surfaceMuted }]}>
-      <AppText variant="caption" color={suggested ? 'accent' : 'textSecondary'}>
-        {suggested ? 'Suggested' : 'Custom'}
-      </AppText>
-    </View>
-  );
+  return <Tag label={suggested ? 'Suggested' : 'Custom'} tone={suggested ? 'accent' : 'neutral'} />;
 }
 
 /**
@@ -98,5 +90,4 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.md },
   cell: { width: '47%', flexGrow: 1 },
-  badge: { paddingHorizontal: Space.sm, paddingVertical: 2, borderRadius: Radius.pill },
 });

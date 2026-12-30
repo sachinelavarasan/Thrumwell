@@ -3,64 +3,115 @@
  * styles are defined. Screens and components read them via `useTheme()`;
  * never hardcode a hex value elsewhere.
  */
-import type { TextStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
 
 /**
- * Thrumwell is dark-only and editorial: a near-black canvas, two quiet
- * charcoal surface steps, soft-white type and a curated semantic palette
- * (sage/mint wellness, warm amber energy, soft blue hydration/distance,
- * lavender protein/recovery, muted coral fat/heart/active selection, soft gold
- * milestones). All hues are desaturated so data reads calmly.
+ * Thrumwell has one light theme, "Fresh Botanical": ivory canvas, white cards,
+ * forest-green actions and a semantic palette (sage/mint wellness, warm amber
+ * energy, soft blue hydration/distance, lavender protein/recovery, muted coral
+ * fat/heart, soft gold milestones). These hues are for surfaces and fills such
+ * as bars, rings and dots; text and icons use `Ink`.
  */
-const dark = {
-  background: '#080909',
-  surface: '#141515',
-  surfaceMuted: '#1C1E1E',
-  text: '#F1F2EF',
-  textSecondary: '#9B9F9C',
-  textTertiary: '#7D817E',
-  border: '#242626',
-  accent: '#8CCBA4',
-  accentMuted: '#1B2A21',
-  onAccent: '#0B1711',
-  positive: '#7FC39A',
-  warning: '#D6A55C',
-  warningMuted: '#2E2617',
-  negative: '#D7786E',
-  negativeMuted: '#2E1B19',
-  overlay: 'rgba(0, 0, 0, 0.72)',
-  // Frosted-glass chrome (floating tab bar).
-  glass: 'rgba(28, 28, 28, 0.32)',
-  glassFallback: 'rgba(28, 28, 28, 0.8)',
-  glassBorder: 'rgba(255, 255, 255, 0.12)',
-  glassHighlight: 'rgba(255, 255, 255, 0.12)',
-  // Semantic category palette.
-  calories: '#E3A46C',
-  caloriesMuted: '#2D2116',
-  protein: '#B7A0E0',
-  proteinMuted: '#241E30',
-  carbs: '#8CCBA4',
-  carbsMuted: '#1B2A21',
-  fat: '#E0867B',
-  fatMuted: '#2E1C1A',
-  fiber: '#74C6B8',
-  fiberMuted: '#172926',
-  water: '#7FBEE3',
-  distance: '#7FBEE3',
-  blueMuted: '#18252E',
-  recovery: '#B7A0E0',
-  coral: '#E0867B',
-  coralMuted: '#2E1C1A',
-  activity: '#8FC1A0',
-  activityMuted: '#1A2920',
-  gold: '#E5C06E',
-  goldMuted: '#2D2616',
+const palette = {
+  background: '#F8F9F3',
+  surface: '#FFFFFF',
+  surfaceMuted: '#EEF2E9',
+  text: '#202820',
+  textSecondary: '#596259',
+  textTertiary: '#666F65',
+  border: '#E8ECE4',
+  /** Edge of something you can type in or press. */
+  borderStrong: '#CBD5C6',
+  accent: '#176B3A',
+  accentMuted: '#E3F1DC',
+  onAccent: '#FFFFFF',
+  positive: '#1F7341',
+  warning: '#D9963A',
+  warningMuted: '#FBF0DC',
+  negative: '#B03A2E',
+  negativeMuted: '#FBE9E5',
+  overlay: 'rgba(32, 40, 32, 0.45)',
+  calories: '#E9A46B',
+  caloriesMuted: '#FCEFE2',
+  protein: '#A995D5',
+  proteinMuted: '#F1EDFA',
+  carbs: '#8BCB91',
+  carbsMuted: '#E8F5E6',
+  fat: '#E88E79',
+  fatMuted: '#FCEBE6',
+  fiber: '#78BEB5',
+  fiberMuted: '#E3F3F1',
+  water: '#77B7DD',
+  distance: '#77B7DD',
+  blueMuted: '#E5F1F9',
+  recovery: '#A995D5',
+  coral: '#E88E79',
+  coralMuted: '#FCEBE6',
+  activity: '#6FB27C',
+  activityMuted: '#E6F2E4',
+  gold: '#E5B84F',
+  goldMuted: '#FAF2DA',
+  /** Background leaves; never carries meaning. */
+  leaf: '#E9F2E1',
 } as const;
 
-export type ColorToken = keyof typeof dark;
+export type ColorToken = keyof typeof palette;
 export type Palette = Record<ColorToken, string>;
 
-export const Colors: Palette = dark;
+export const Colors: Palette = palette;
+
+/**
+ * The pastels are too faint to read on white (about 2:1), so text and icons in
+ * those hues use these darker shades. Each keeps 4.5:1 on every surface
+ * and on its own muted tint (checked in tokens.test.ts).
+ */
+export const Ink: Palette = {
+  ...palette,
+  warning: '#8A5710',
+  calories: '#AD5410',
+  protein: '#6A50A8',
+  carbs: '#2F7440',
+  fat: '#A84630',
+  fiber: '#1F6F67',
+  water: '#22678F',
+  distance: '#22678F',
+  recovery: '#6A50A8',
+  coral: '#A84630',
+  activity: '#2F7440',
+  gold: '#7F5D10',
+};
+
+/** What lifts a card off the page: white on ivory is nearly invisible without an edge and a soft shadow. */
+export const Card: ViewStyle = {
+  borderWidth: 1,
+  borderColor: palette.border,
+  boxShadow: '0px 1px 2px rgba(32, 40, 32, 0.03), 0px 6px 18px rgba(32, 40, 32, 0.05)',
+};
+
+/** A sheet rising over the page. */
+export const SheetShadow: ViewStyle = { boxShadow: '0px -8px 32px rgba(32, 40, 32, 0.12)' };
+
+/**
+ * What a tinted badge, tag or tile means: its pastel wash, and the token its
+ * text and icon use. Pick by meaning, never for decoration.
+ */
+export const Tones = {
+  neutral: { fill: 'surfaceMuted', ink: 'textSecondary' },
+  accent: { fill: 'accentMuted', ink: 'accent' },
+  warning: { fill: 'warningMuted', ink: 'warning' },
+  negative: { fill: 'negativeMuted', ink: 'negative' },
+  calories: { fill: 'caloriesMuted', ink: 'calories' },
+  protein: { fill: 'proteinMuted', ink: 'protein' },
+  carbs: { fill: 'carbsMuted', ink: 'carbs' },
+  fat: { fill: 'fatMuted', ink: 'fat' },
+  fiber: { fill: 'fiberMuted', ink: 'fiber' },
+  water: { fill: 'blueMuted', ink: 'water' },
+  heart: { fill: 'coralMuted', ink: 'coral' },
+  activity: { fill: 'activityMuted', ink: 'activity' },
+  gold: { fill: 'goldMuted', ink: 'gold' },
+} as const satisfies Record<string, { fill: ColorToken; ink: ColorToken }>;
+
+export type Tone = keyof typeof Tones;
 
 /** Spacing scale (plan §5): 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40. */
 export const Space = {
@@ -74,11 +125,12 @@ export const Space = {
   huge: 40,
 } as const;
 
-/** One radius family: controls 12, cards 20, sheets 28. */
+/** One radius family: controls 12, cards 20, the screen's hero 24, sheets 28. */
 export const Radius = {
   sm: 8,
   md: 12,
   lg: 20,
+  hero: 24,
   xl: 28,
   pill: 999,
 } as const;
@@ -86,15 +138,14 @@ export const Radius = {
 /** Minimum touch target (iOS HIG 44pt / Material 48dp — use the larger). */
 export const TouchTarget = 48;
 
-/** Hairline borders keep surfaces calm instead of shadows. */
 export const Border = { width: 1 } as const;
 
 export const FontFamily = {
-  regular: 'Manrope_400Regular',
-  medium: 'Manrope_500Medium',
-  semiBold: 'Manrope_600SemiBold',
-  bold: 'Manrope_700Bold',
-  extraBold: 'Manrope_800ExtraBold',
+  regular: 'Figtree_400Regular',
+  medium: 'Figtree_500Medium',
+  semiBold: 'Figtree_600SemiBold',
+  bold: 'Figtree_700Bold',
+  extraBold: 'Figtree_800ExtraBold',
 } as const;
 
 export type TextVariant =
@@ -118,10 +169,8 @@ export const Typography: Record<TextVariant, TextStyle> = {
   caption: { fontFamily: FontFamily.medium, fontSize: 12, lineHeight: 16 },
   label: {
     fontFamily: FontFamily.semiBold,
-    fontSize: 11,
-    lineHeight: 16,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
+    fontSize: 13,
+    lineHeight: 18,
   },
 };
 
@@ -138,7 +187,7 @@ export const VariantColor: Record<TextVariant, ColorToken> = {
   bodyStrong: 'text',
   bodySecondary: 'textSecondary',
   caption: 'textSecondary',
-  label: 'textTertiary',
+  label: 'textSecondary',
 };
 
 export const MaxContentWidth = 720;

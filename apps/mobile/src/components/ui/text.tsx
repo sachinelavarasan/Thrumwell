@@ -12,12 +12,12 @@ export interface AppTextProps extends TextProps {
 }
 
 export function AppText({ variant = 'body', color, numeric, align, style, ...rest }: AppTextProps) {
-  const { colors } = useTheme();
+  const { ink } = useTheme();
   return (
     <Text
       style={[
         Typography[variant],
-        { color: colors[color ?? VariantColor[variant]] },
+        { color: ink[color ?? VariantColor[variant]] },
         numeric && { fontVariant: ['tabular-nums'] },
         align && { textAlign: align },
         style,

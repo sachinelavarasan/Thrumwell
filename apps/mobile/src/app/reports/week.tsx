@@ -5,12 +5,13 @@ import { useState } from 'react';
 
 import { BarChart } from '@/components/charts/charts';
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, DateSelector, ErrorState, ListRow, LoadingState, Surface } from '@/components/ui';
+import { AppText, ErrorState, ListRow, LoadingState, StatRow, Surface } from '@/components/ui';
+import { DateSelector } from '@/features/calendar/date-selector';
 import { shiftDate, todayLocal } from '@/features/food/format';
 import { calorieTargetFor } from '@/features/goals/day-targets';
 import { useGoal } from '@/features/profile/queries';
-import { ActivityStats, Card, MacroSplit, NutritionAverages, Stats, targetsOf } from '@/features/progress/components';
-import { formatChange, weekday, weekLabel } from '@/features/progress/format';
+import { ActivityStats, Card, MacroSplit, NutritionAverages, targetsOf } from '@/features/progress/components';
+import { formatChange, weekday } from '@/features/progress/format';
 import { useReportDays, useWeighIns } from '@/features/progress/queries';
 import { useSettings } from '@/features/settings/use-settings';
 
@@ -22,7 +23,6 @@ export default function WeeklyReportScreen() {
   const today = todayLocal();
   const settings = useSettings();
   const startsOn = settings.data?.weekStartsOn ?? 1;
-  const current = weekStartOf(today, startsOn);
   const [picked, setPicked] = useState(isDate(params.start) ? params.start : today);
   // Snap to the configured week start (also when the setting changes).
   const start = weekStartOf(picked, startsOn);
@@ -36,12 +36,7 @@ export default function WeeklyReportScreen() {
   return (
     <ScreenContainer>
       <StackHeader title="Weekly report" />
-      <DateSelector
-        label={weekLabel(start)}
-        onPrevious={() => setPicked(shiftDate(start, -7))}
-        onNext={() => setPicked(shiftDate(start, 7))}
-        canGoNext={start < current}
-      />
+      <DateSelector unit="week" value={start} onChange={setPicked} />
       {days.isError || weighIns.isError ? (
         <ErrorState title="Couldn't build this report" />
       ) : !ready ? (
@@ -94,7 +89,7 @@ function WeekBody({
   const shown = days.filter((d) => d.localDate <= today);
   return (
     <>
-      <Stats
+      <StatRow
         items={[
           {
             label: 'Avg kcal / day',
@@ -128,9 +123,10 @@ function WeekBody({
           accessibilityLabel={`Calories by day: ${shown.map((d) => `${weekday(d.localDate)} ${d.calories}`).join(', ')}. Target ${targets?.calories ?? 'not set'}.`}
         />
         <AppText variant="caption">
-          Dashed line: your {targetFor ? 'average ' : ''}
-          {targets?.calories.toLocaleString('en-US')} kcal target. “On target” means within 10% of{' '}
-          {targetFor ? 'that day’s own workout or rest target' : 'it'}. Averages count only days you logged.
+          {targets
+            ? `Dashed line: your ${targetFor ? 'average ' : ''}${targets.calories.toLocaleString('en-US')} kcal target. “On target” means within 10% of ${targetFor ? 'that day’s own workout or rest target' : 'it'}. `
+            : ''}
+          Averages count only days you logged.
         </AppText>
       </Card>
 
