@@ -44,6 +44,7 @@ export function TrayReview({
   loggedKcal,
   saving,
   failed,
+  note,
   onPortion,
   onRemove,
   onClose,
@@ -57,6 +58,8 @@ export function TrayReview({
   loggedKcal: number;
   saving: boolean;
   failed: boolean;
+  /** Something to know before logging, e.g. what wasn't understood. */
+  note?: string | null;
   onPortion: (key: string, portion: Portion) => void;
   onRemove: (key: string) => void;
   onClose: () => void;
@@ -71,6 +74,11 @@ export function TrayReview({
           <Line key={l.key} line={l} onPortion={(p) => onPortion(l.key, p)} onRemove={() => onRemove(l.key)} />
         ))}
       </ScrollView>
+      {note ? (
+        <AppText variant="bodySecondary" color="warning">
+          {note}
+        </AppText>
+      ) : null}
       {loggedKcal > 0 ? (
         <AppText variant="bodySecondary">
           {meal} already has {formatKcal(loggedKcal)} logged. This is added to it.

@@ -9,11 +9,13 @@ import {
   AppText,
   Button,
   ErrorState,
+  ErrorToast,
   InputField,
   ListRow,
   LoadingState,
   SegmentedControl,
   Surface,
+  showToast,
 } from '@/components/ui';
 import { DateSelector } from '@/features/calendar/date-selector';
 import { eatenAtFor, todayLocal } from '@/features/food/format';
@@ -129,6 +131,7 @@ function CardioForm({
       },
       {
         onSuccess: (id) => {
+          showToast({ type: 'success', text1: existing ? 'Workout updated' : 'Workout saved' });
           if (existing) goBackOr({ pathname: '/workout/[workoutId]', params: { workoutId: id } });
           else router.replace({ pathname: '/workout/[workoutId]', params: { workoutId: id, saved: '1' } });
         },
@@ -197,7 +200,7 @@ function CardioForm({
         </AppText>
       </Surface>
 
-      {save.isError ? <ErrorState title="Couldn't save the workout" message="Nothing was saved. Try again." /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save the workout" message="Nothing was saved. Try again." /> : null}
       <Button label={existing ? 'Save changes' : 'Save workout'} onPress={submit} loading={save.isPending} fullWidth />
 
       <ExercisePicker

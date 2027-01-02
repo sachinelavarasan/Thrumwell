@@ -7,15 +7,15 @@ import { printReport, shareImage, sharePdf } from '@/services/share-report';
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, Space } from '@/theme/tokens';
 
-import { reportDays, reportFacts, reportHtml, type ReportData } from './report';
+import { calorieBars, reportDays, reportFacts, reportHtml, type ReportData } from './report';
 
 const PLOT = 72;
 
 /** The picture itself, shown as the preview: what you see is what is shared. */
 function SummaryCard({ report, withWeight, ref }: { report: ReportData; withWeight: boolean; ref: RefObject<View | null> }) {
   const { colors } = useTheme();
-  const days = reportDays(report);
-  const max = Math.max(1, ...days.map((d) => d.calories));
+  const bars = calorieBars(reportDays(report), report.today);
+  const max = Math.max(1, ...bars.data.map((b) => b.value));
   return (
     <View ref={ref} collapsable={false} style={[styles.card, { backgroundColor: colors.surface }]}>
       <View style={styles.row}>
@@ -27,20 +27,20 @@ function SummaryCard({ report, withWeight, ref }: { report: ReportData; withWeig
         <AppText variant="bodySecondary">{report.period}</AppText>
       </View>
       <View style={styles.bars} accessible={false}>
-        {days.map((d) => (
+        {bars.data.map((b) => (
           <View
-            key={d.localDate}
+            key={b.label}
             style={[
               styles.bar,
               {
-                height: d.calories > 0 ? Math.max(4, (d.calories / max) * PLOT) : 4,
-                backgroundColor: d.calories > 0 ? colors.calories : colors.surfaceMuted,
+                height: b.value > 0 ? Math.max(4, (b.value / max) * PLOT) : 4,
+                backgroundColor: b.value > 0 ? colors.calories : colors.surfaceMuted,
               },
             ]}
           />
         ))}
       </View>
-      <AppText variant="caption">Calories each day</AppText>
+      <AppText variant="caption">{bars.caption}</AppText>
       <View style={styles.facts}>
         {reportFacts(report, withWeight).map((f) => (
           <View key={f.label} style={styles.fact}>

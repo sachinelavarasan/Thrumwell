@@ -3,7 +3,7 @@ import type { WeightUnit, WorkoutSummary } from '@thrumwell/db';
 import { isOnTarget, type DayData, type PeriodSummary, type Targets } from '@thrumwell/nutrition-core';
 
 import { formatChange, shortDate, weekday } from '@/features/progress/format';
-import { formatDuration, workoutTitle } from '@/features/workouts/format';
+import { formatDuration, monthLabel, workoutTitle } from '@/features/workouts/format';
 import { Colors } from '@/theme/tokens';
 
 export interface ReportData {
@@ -44,6 +44,33 @@ export function reportFacts(r: ReportData, withWeight: boolean): { label: string
 
 export const reportDays = (r: ReportData) => r.days.filter((d) => d.localDate <= r.today);
 
+/** More bars than this don't fit side by side on a phone. */
+const MAX_BARS = 31;
+
+/** Calories as bars: each day, or the average per logged day by week or month when there are too many days. */
+export function calorieBars(all: readonly DayData[], today: string) {
+  const by = all.length <= MAX_BARS ? 'day' : all.length <= MAX_BARS * 7 ? 'week' : 'month';
+  const groups = new Map<string, DayData[]>();
+  all.forEach((d, i) => {
+    const key = by === 'day' ? d.localDate : by === 'week' ? String(Math.floor(i / 7)) : d.localDate.slice(0, 7);
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  });
+  const sameMonth = all[0]?.localDate.slice(0, 7) === all.at(-1)?.localDate.slice(0, 7);
+  return {
+    by,
+    title: by === 'day' ? 'Daily calories' : 'Average daily calories',
+    caption: by === 'day' ? 'Calories each day' : `Average per logged day, by ${by}`,
+    data: [...groups.values()].map((g) => {
+      const first = g[0]!.localDate;
+      const logged = g.filter((d) => d.calories > 0 && d.localDate <= today);
+      return {
+        label: by === 'month' ? monthLabel(first.slice(0, 7)).slice(0, 3) : by === 'day' && sameMonth ? String(Number(first.slice(8))) : shortDate(first),
+        value: logged.length ? Math.round(logged.reduce((n, d) => n + d.calories, 0) / logged.length) : 0,
+      };
+    }),
+  } as const;
+}
+
 /** Names come from the user, so they never go into the page as markup. */
 export const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -57,7 +84,8 @@ const table = (head: readonly string[], rows: readonly (readonly string[])[]) =>
 export function reportHtml(r: ReportData, withWeight: boolean): string {
   const s = r.summary;
   const days = reportDays(r);
-  const max = Math.max(1, ...days.map((d) => d.calories));
+  const bars = calorieBars(days, r.today);
+  const max = Math.max(1, ...bars.data.map((b) => b.value));
   const t = s.averageTargets;
   const nutrients = s.average
     ? (
@@ -104,7 +132,7 @@ tr, .facts, .bars { break-inside: avoid; } h2 { break-after: avoid; } thead { di
     .join('')}</div>
 ${
   nutrients.length
-    ? `<h2>Daily calories</h2><div class="bars">${days.map((d) => `<div style="height:${Math.round((d.calories / max) * 100)}%"></div>`).join('')}</div>
+    ? `<h2>${bars.title}</h2><div class="bars">${bars.data.map((b) => `<div style="height:${Math.round((b.value / max) * 100)}%"></div>`).join('')}</div>${bars.by === 'day' ? '' : `<p class="muted">${bars.caption}</p>`}
 <h2>Average per logged day</h2>${table(['', 'Average', 'Target'], nutrients)}`
     : '<p>No food logged in this period.</p>'
 }

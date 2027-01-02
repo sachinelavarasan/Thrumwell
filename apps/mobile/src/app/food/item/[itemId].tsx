@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { AppText, Button, ConfirmationDialog, EmptyState, ErrorToast, LoadingState, showToast } from '@/components/ui';
 import { NutritionSummary, VerificationBadge } from '@/features/food/components';
 import { PortionFields, unitsFor, usePortion } from '@/features/food/portion';
 import { useDeleteLogItem, useFood, useLogItem, useUpdateLogItem } from '@/features/food/queries';
@@ -62,13 +62,18 @@ function EditItem({ item, food }: { item: FoodLogItem; food: FoodRecord | null }
       <PortionFields portion={portion} units={units} />
       <NutritionSummary macros={preview} grams={preview.grams} />
       {update.isError || remove.isError ? (
-        <ErrorState title="Couldn't save that change" message="Your entry was not changed." />
+        <ErrorToast title="Couldn't save that change" message="Your entry was not changed." />
       ) : null}
       <Button
         label="Save"
         onPress={() =>
           portion.quantity != null &&
-          update.mutate({ id: item.id, quantity: portion.quantity, unit: portion.unit }, { onSuccess: () => goBackOr('/food') })
+          update.mutate({ id: item.id, quantity: portion.quantity, unit: portion.unit }, {
+            onSuccess: () => {
+              showToast({ type: 'success', text1: 'Entry updated' });
+              goBackOr('/food');
+            },
+          })
         }
         disabled={portion.quantity == null}
         loading={update.isPending}
@@ -87,7 +92,12 @@ function EditItem({ item, food }: { item: FoodLogItem; food: FoodRecord | null }
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          remove.mutate(item.id, { onSuccess: () => goBackOr('/food') });
+          remove.mutate(item.id, {
+            onSuccess: () => {
+              showToast({ type: 'success', text1: 'Entry deleted' });
+              goBackOr('/food');
+            },
+          });
         }}
       />
     </>

@@ -10,11 +10,13 @@ import {
   Button,
   ConfirmationDialog,
   ErrorState,
+  ErrorToast,
   Icon,
   IconButton,
   LoadingState,
   StatRow,
   Surface,
+  showToast,
 } from '@/components/ui';
 import { Splits } from '@/features/activity/overview';
 import { dateLabel, todayLocal } from '@/features/food/format';
@@ -143,7 +145,7 @@ export default function WorkoutDetailScreen() {
             onPress={() => setConfirming(true)}
             fullWidth
           />
-          {remove.isError ? <ErrorState title="Couldn't delete the workout" /> : null}
+          {remove.isError ? <ErrorToast title="Couldn't delete the workout" /> : null}
           <ConfirmationDialog
             visible={confirming}
             title="Delete this workout?"
@@ -157,7 +159,12 @@ export default function WorkoutDetailScreen() {
             onCancel={() => setConfirming(false)}
             onConfirm={() => {
               setConfirming(false);
-              remove.mutate(w.id, { onSuccess: () => goBackOr('/activity') });
+              remove.mutate(w.id, {
+                onSuccess: () => {
+                  showToast({ type: 'success', text1: 'Workout deleted' });
+                  goBackOr('/activity');
+                },
+              });
             }}
           />
         </>

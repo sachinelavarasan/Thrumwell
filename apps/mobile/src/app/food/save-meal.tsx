@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, EmptyState, ErrorState, InputField, ListRow, LoadingState, Surface } from '@/components/ui';
+import { AppText, Button, EmptyState, ErrorToast, InputField, ListRow, LoadingState, Surface, showToast } from '@/components/ui';
 import { formatKcal, formatQuantity, isMealType, MEAL_LABELS, todayLocal } from '@/features/food/format';
 import { useDay, useSaveMealAsTemplate } from '@/features/food/queries';
 import { goBackOr } from '@/lib/navigation';
@@ -52,13 +52,18 @@ export default function SaveMealScreen() {
           <AppText variant="caption">
             Log it again later in one tap from Food → Meals. You can change the servings each time.
           </AppText>
-          {save.isError ? <ErrorState title="Couldn't save this meal" message="Try again." /> : null}
+          {save.isError ? <ErrorToast title="Couldn't save this meal" message="Try again." /> : null}
           <Button
             label="Save meal"
             onPress={() => {
               setTouched(true);
               if (nameError) return;
-              save.mutate({ name: name.trim(), localDate: date, mealType }, { onSuccess: () => goBackOr('/food') });
+              save.mutate({ name: name.trim(), localDate: date, mealType }, {
+                onSuccess: () => {
+                  showToast({ type: 'success', text1: 'Meal saved' });
+                  goBackOr('/food');
+                },
+              });
             }}
             loading={save.isPending}
             fullWidth

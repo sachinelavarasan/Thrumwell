@@ -10,14 +10,16 @@ import {
   Button,
   ConfirmationDialog,
   EmptyState,
-  ErrorState,
+  ErrorToast,
   IconButton,
   ListRow,
   LoadingState,
   SegmentedControl,
   Stepper,
   Surface,
+  showToast,
 } from '@/components/ui';
+import { loggedToast } from '@/features/food/logged-toast';
 import { NutritionSummary } from '@/features/food/components';
 import {
   dateLabel, diaryOn,
@@ -104,13 +106,18 @@ function TemplateDetail({ template, initialMeal, date }: { template: MealTemplat
         <AppText variant="label">Meal · {dateLabel(date)}</AppText>
         <SegmentedControl value={meal} options={MEAL_OPTIONS} onChange={setMeal} accessibilityLabel="Meal" />
       </View>
-      {log.isError ? <ErrorState title="Couldn't log this meal" message="Nothing was saved. Try again." /> : null}
+      {log.isError ? <ErrorToast title="Couldn't log this meal" message="Nothing was saved. Try again." /> : null}
       <Button
         label={`Log to ${MEAL_LABELS[meal].toLowerCase()}`}
         onPress={() =>
           log.mutate(
             { id: template.id, servings, mealType: meal, localDate: date },
-            { onSuccess: () => router.dismissTo(diaryOn(date)) },
+            {
+              onSuccess: () => {
+                loggedToast(meal, date);
+                router.dismissTo(diaryOn(date));
+              },
+            },
           )
         }
         loading={log.isPending}
@@ -126,7 +133,12 @@ function TemplateDetail({ template, initialMeal, date }: { template: MealTemplat
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          remove.mutate(template.id, { onSuccess: () => goBackOr('/food') });
+          remove.mutate(template.id, {
+            onSuccess: () => {
+              showToast({ type: 'success', text1: 'Saved meal deleted' });
+              goBackOr('/food');
+            },
+          });
         }}
       />
     </ScreenContainer>

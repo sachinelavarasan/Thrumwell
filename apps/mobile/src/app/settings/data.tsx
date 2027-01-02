@@ -3,7 +3,18 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, ErrorState, InputField, ListRow, LoadingState, Surface, ToggleRow } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  ConfirmationDialog,
+  ErrorState,
+  ErrorToast,
+  InputField,
+  ListRow,
+  LoadingState,
+  Surface,
+  ToggleRow,
+} from '@/components/ui';
 import { useCleanUpPhotos, useClearAllData, useCreateBackup, useExportCsv, useStorageUsage } from '@/features/backup/queries';
 import { formatBytes, PickerCancelled } from '@/services/backup/backup-service';
 import { MIN_PASSPHRASE } from '@/services/backup/envelope';
@@ -98,7 +109,7 @@ function BackupCard() {
           Saved {backup.data}
         </AppText>
       ) : null}
-      {error ? <ErrorState title="Couldn’t save the backup" message="Try another folder, or try again." /> : null}
+      {error ? <ErrorToast title="Couldn’t save the backup" message="Try another folder, or try again." /> : null}
       <Button
         label={backup.isPending ? 'Saving…' : 'Save backup'}
         icon="content-save-outline"
@@ -125,7 +136,7 @@ function ExportCard() {
           Saved {csv.data.map((f) => `${f.name} (${f.rows} rows)`).join(', ')}
         </AppText>
       ) : null}
-      {error ? <ErrorState title="Couldn’t export" message="Try another folder, or try again." /> : null}
+      {error ? <ErrorToast title="Couldn’t export" message="Try another folder, or try again." /> : null}
       <Button
         label="Export CSV"
         icon="file-delimited-outline"
@@ -215,10 +226,10 @@ function EraseCard() {
       <AppText variant="h3">Erase all data</AppText>
       <AppText variant="bodySecondary">
         {shared
-          ? `Deletes ${accounts!.activeProfile.name}’s details, diary, goals, workouts, weight, photos and reminders and starts this profile over. Other profiles and the AI setup they share aren’t touched. The built-in food and exercise databases stay.`
-          : 'Deletes your profile, diary, workouts, weight, photos, reminders and AI token from this phone and starts over. The built-in food and exercise databases stay.'}
+          ? `Deletes ${accounts!.activeProfile.name}’s details, diary, goals, workouts, weight, photos and reminders and starts this profile over. Other profiles aren’t touched. The built-in food and exercise databases stay.`
+          : 'Deletes your profile, diary, workouts, weight, photos and reminders from this phone and starts over. The built-in food and exercise databases stay.'}
       </AppText>
-      {clear.isError ? <ErrorState title="Couldn’t erase everything" message="Try again." /> : null}
+      {clear.isError ? <ErrorToast title="Couldn’t erase everything" message="Try again." /> : null}
       <Button
         label="Erase all data"
         icon="delete-forever-outline"

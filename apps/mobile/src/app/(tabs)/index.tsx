@@ -46,6 +46,7 @@ import {
 import { nextMealToLog, suggestMeals } from '@/features/today/suggestions';
 import { GLASS_ML } from '@/features/today/water';
 import { useWorkoutsOnDate } from '@/features/workouts/queries';
+import { canSpeak } from '@/services/speech';
 import { FontFamily, Space } from '@/theme/tokens';
 
 export default function TodayScreen() {
@@ -104,10 +105,21 @@ export default function TodayScreen() {
       <LogTiles
         actions={[
           {
-            label: 'Snap meal',
+            label: canSpeak ? 'Snap' : 'Snap meal',
+            spoken: 'Snap meal',
             icon: 'camera-outline',
             onPress: () => router.push({ pathname: '/analyze', params: mealParams }),
           },
+          ...(canSpeak
+            ? [
+                {
+                  label: 'Speak',
+                  spoken: 'Add food by voice',
+                  icon: 'microphone-outline' as const,
+                  onPress: () => router.push({ pathname: '/food/add', params: { ...mealParams, voice: '1' } }),
+                },
+              ]
+            : []),
           {
             label: 'Barcode',
             icon: 'barcode-scan',

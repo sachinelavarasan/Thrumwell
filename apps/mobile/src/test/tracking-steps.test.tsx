@@ -14,6 +14,16 @@ jest.mock('@/services/step-counter', () => ({
   readStepTotal: () => mockCounter.total,
   stopStepCounter: () => {},
 }));
+const mockShade = { native: false, up: true, shown: [] as string[] };
+jest.mock('@/services/tracking-notification', () => ({
+  get canUpdateTrackingNotification() {
+    return mockShade.native;
+  },
+  updateTrackingNotification: (title: string, body: string) => {
+    if (mockShade.up) mockShade.shown.push(`${title} | ${body}`);
+    return mockShade.up;
+  },
+}));
 jest.mock('expo-task-manager', () => {
   const tasks: Record<string, (body: unknown) => Promise<unknown>> = {};
   return { tasks, defineTask: (name: string, fn: (body: unknown) => Promise<unknown>) => (tasks[name] = fn) };
@@ -47,6 +57,7 @@ beforeEach(() => {
   resetNotifications();
   mockCounter.total = 5000;
   mockCounter.recording = true;
+  Object.assign(mockShade, { native: false, up: true, shown: [] });
   writeSession({ ...newSession('default', 'walk', T0), steps: 40, stepBase: 4990 });
 });
 afterEach(() => {
@@ -60,6 +71,23 @@ it('puts new steps in the notification from the background task, with no screen 
   await Object.values(tasks)[0]!({ data: { locations: [{ coords, timestamp: T0 + 1000 }] }, error: null });
   expect(readSession()!.steps).toBe(1240);
   expect(notif.presented.get('live-tracking')?.content.title).toBe('Walk · 0.00 km · 1,240 steps');
+});
+
+it('writes into the one GPS notification when it can, and keeps trying until that is up', async () => {
+  const { tasks } = jest.requireMock<{ tasks: Record<string, (b: unknown) => Promise<unknown>> }>('expo-task-manager');
+  const fixAt = (s: number) => {
+    jest.setSystemTime(T0 + s * 1000);
+    const coords = { latitude: 13, longitude: 80, accuracy: 5, speed: 1.4 };
+    return Object.values(tasks)[0]!({ data: { locations: [{ coords, timestamp: T0 + s * 1000 }] }, error: null });
+  };
+  Object.assign(mockShade, { native: true, up: false });
+  await fixAt(20);
+  expect(mockShade.shown).toEqual([]);
+  mockShade.up = true;
+  await fixAt(21);
+  expect(mockShade.shown).toEqual(['Walk · 0.00 km · 50 steps | 0:21 moving · saves after 1:00']);
+  // No second notification beside it.
+  expect(notif.presented.size).toBe(0);
 });
 
 it('counts on screen from the same number', async () => {

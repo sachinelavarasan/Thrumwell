@@ -1,10 +1,11 @@
 import { foodKey, productKey, type FoodRecord, type MealTemplate, type MealType, type ProductRecord } from '@thrumwell/db';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useDeferredValue, useState } from 'react';
+import { useCallback, useDeferredValue, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { Button, IconButton, SearchInput, SectionHeader, SegmentedControl, Surface } from '@/components/ui';
+import { Button, IconButton, SearchInput, SectionHeader, SegmentedControl, showToast, Surface } from '@/components/ui';
+import { loggedToast } from '@/features/food/logged-toast';
 import { dateLabel, defaultMealFor, diaryOn, isMealType, MEAL_LABELS, MEAL_OPTIONS, todayLocal } from '@/features/food/format';
 import { MyFoods, PickRow, SavedMeals, SearchResults, type Picker } from '@/features/food/library';
 import { useDay, useLogItems, usePreviousMeals, useRecentPortions, useTemplates } from '@/features/food/queries';
@@ -22,10 +23,15 @@ import {
   type TrayPick,
 } from '@/features/food/tray';
 import { TrayBar, TrayReview } from '@/features/food/tray-review';
+import { parseSpoken } from '@/features/food/spoken';
+import { VoiceSheet } from '@/features/food/voice-sheet';
 import { useFoodUnit } from '@/features/settings/use-settings';
+import { useRepositories } from '@/database/context';
+import { leave } from '@/lib/navigation';
+import { canSpeak } from '@/services/speech';
 
 export default function AddFoodScreen() {
-  const params = useLocalSearchParams<{ meal?: string; date?: string }>();
+  const params = useLocalSearchParams<{ meal?: string; date?: string; voice?: string }>();
   const date = params.date ?? todayLocal();
   const [meal, setMeal] = useState<MealType>(isMealType(params.meal) ? params.meal : defaultMealFor(new Date().getHours()));
   const [query, setQuery] = useState('');
@@ -74,6 +80,35 @@ export default function AddFoodScreen() {
     setReviewing(true);
   };
 
+  const { foods } = useRepositories();
+  // From the Speak button: listen straight away.
+  const [listening, setListening] = useState(canSpeak && params.voice === '1');
+  const [note, setNote] = useState<string | null>(null);
+  const closeVoice = useCallback(() => setListening(false), []);
+  const heard = (text: string) => {
+    setListening(false);
+    const spoken = parseSpoken(text, foods.all(), { weight, known: (id) => portions?.has(foodKey(id)) ?? false });
+    if (spoken.meal) setMeal(spoken.meal);
+    // Ready to search for what wasn't understood.
+    setQuery(spoken.unknown[0] ?? '');
+    if (spoken.foods.length === 0) {
+      setNote(null);
+      showToast({
+        type: 'error',
+        text1: 'No food found',
+        text2: `Heard “${text}”. Try the search, or say it another way.`,
+      });
+      return;
+    }
+    const picks = spoken.foods.map(({ food, portion }) => {
+      const recent = portions?.get(foodKey(food.id));
+      return foodPick(food, portion ? [portion, ...(recent ?? []).filter((p) => p.quantity !== portion.quantity || p.unit !== portion.unit)] : recent, weight);
+    });
+    setTray((t) => [...t.filter((p) => !picks.some((n) => n.id === p.id)), ...picks]);
+    setNote(spoken.unknown.length ? `Not found: ${spoken.unknown.join(', ')}. Close this to search for it.` : null);
+    setReviewing(true);
+  };
+
   const remove = (key: string) => {
     const next = removeLine(tray, key);
     setTray(next);
@@ -88,12 +123,17 @@ export default function AddFoodScreen() {
         source: traySource(tray),
         templateIds: tray.flatMap((p) => p.templateId ?? []),
       },
-      { onSuccess: () => router.dismissTo(diaryOn(date)) },
+      {
+        onSuccess: () => {
+          loggedToast(meal, date);
+          leave(() => router.dismissTo(diaryOn(date)));
+        },
+      },
     );
   const createCustom = () => router.push({ pathname: '/food/custom', params: { meal, date, name: query.trim() } });
 
   return (
-    <ScreenContainer footer={picking ? <TrayBar tray={tray} onReview={() => setReviewing(true)} /> : null}>
+    <ScreenContainer ripple footer={picking ? <TrayBar tray={tray} onReview={() => setReviewing(true)} /> : null}>
       <StackHeader
         title={`Add food · ${dateLabel(date)}`}
         right={
@@ -119,6 +159,7 @@ export default function AddFoodScreen() {
         onChangeText={setQuery}
         placeholder="Search foods"
         label="Search foods"
+        onSpeak={canSpeak ? () => setListening(true) : undefined}
       />
       {searching ? (
         <SearchResults query={deferred} onOpen={openFood} onCreate={picking ? undefined : createCustom} picker={picker} />
@@ -159,11 +200,16 @@ export default function AddFoodScreen() {
         loggedKcal={day?.localDate === date ? (day.meals.find((m) => m.mealType === meal)?.totals.calories ?? 0) : 0}
         saving={log.isPending}
         failed={log.isError}
+        note={note}
         onPortion={(key, portion) => setTray((t) => setPortion(t, key, portion))}
         onRemove={remove}
-        onClose={() => setReviewing(false)}
+        onClose={() => {
+          setReviewing(false);
+          setNote(null);
+        }}
         onLog={logTray}
       />
+      {canSpeak ? <VoiceSheet visible={listening} onClose={closeVoice} onSentence={heard} /> : null}
     </ScreenContainer>
   );
 }

@@ -1,6 +1,11 @@
 {
-  "platforms": ["android"],
+  "platforms": [
+    "android"
+  ],
   "android": {
-    "modules": ["com.thrumwell.stepcounter.StepCounterModule"]
+    "modules": [
+      "com.thrumwell.stepcounter.StepCounterModule",
+      "com.thrumwell.stepcounter.TrackingNotificationModule"
+    ]
   }
 }

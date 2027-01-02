@@ -40,7 +40,7 @@ const routes = {
 
 const GATEWAY = 'https://gw.test';
 
-function onboardedDb({ gateway = true } = {}) {
+function onboardedDb() {
   const handle = createTestDatabase();
   const birthYear = new Date().getFullYear() - 30;
   const body = { sex: 'male' as const, birthYear, heightCm: 180, activityLevel: 'moderate' as const };
@@ -50,7 +50,8 @@ function onboardedDb({ gateway = true } = {}) {
     goal: { goalType: 'cut', startWeightKg: 80, targetWeightKg: 74, ...plan, targetsSource: 'suggested' },
     weightKg: 80,
   });
-  if (gateway) handle.repositories.settings.set('aiGatewayUrl', GATEWAY);
+  // Saved by an earlier version: no longer used.
+  handle.repositories.settings.set('aiGatewayUrl', 'https://old.test');
   return handle;
 }
 
@@ -103,6 +104,7 @@ const meal = (handle: Handle, mealType: 'breakfast' | 'lunch' | 'dinner' | 'snac
 
 beforeEach(() => {
   resetNet();
+  process.env.EXPO_PUBLIC_AI_GATEWAY_URL = GATEWAY;
   mockFetch(() => 'network-error');
 });
 
@@ -140,13 +142,6 @@ describe('photo analysis', () => {
     expect(await screen.findByText('Internet connection required')).toBeTruthy();
     expect(screen.getByText(/You can continue logging food manually while offline/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Analyze' }).props.accessibilityState).toMatchObject({ disabled: true });
-  });
-
-  it('without a gateway: says how to set it up', async () => {
-    const { Wrapper } = createWrapper(onboardedDb({ gateway: false }));
-    renderRouter(routes, { initialUrl: '/analyze', wrapper: Wrapper });
-    fireEvent.press(await screen.findByRole('button', { name: 'Gallery' }));
-    expect(await screen.findByText("Photo analysis isn't set up")).toBeTruthy();
   });
 
   it('shows gateway errors and records them', async () => {

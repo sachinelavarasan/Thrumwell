@@ -18,7 +18,7 @@ export interface AppSettings {
   weekStartsOn: 0 | 1;
   /** Used for calorie-burn estimates when no weigh-in or goal weight exists. */
   defaultBodyweightKg: number;
-  /** AI gateway base URL override ('' = use the build's default). */
+  /** No longer used: the gateway is built into the app. Kept because older backups contain it. */
   aiGatewayUrl: string;
   /** User turned on Health Connect import (Android). Sync stops when false. */
   healthConnectEnabled: boolean;

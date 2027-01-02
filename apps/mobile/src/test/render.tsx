@@ -9,6 +9,7 @@ import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { ReactNode } from 'react';
 
+import { ToastHost } from '@/components/ui/toast';
 import { DatabaseContext, type DatabaseHandle } from '@/database/context';
 import { ThemeProvider } from '@/theme/theme-provider';
 
@@ -34,6 +35,7 @@ export function createWrapper(handle: DatabaseHandle = createTestDatabase()) {
       <DatabaseContext value={handle}>
         <ThemeProvider>
           <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+          <ToastHost />
         </ThemeProvider>
       </DatabaseContext>
     );

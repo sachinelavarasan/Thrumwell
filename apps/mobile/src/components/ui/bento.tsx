@@ -15,7 +15,7 @@ export function BentoItem({ children }: { span: number; children: ReactNode }) {
  * that are read together; a screen should mix it with open sections, one hero
  * and plain lists rather than put everything in tiles.
  */
-export function BentoGrid({ columns = 2, children }: { columns?: 2 | 3 | 4; children: ReactNode }) {
+export function BentoGrid({ columns = 2, children }: { columns?: 2 | 3 | 4 | 5; children: ReactNode }) {
   const fit = columnsFor(columns, useWindowDimensions());
   const items = Children.toArray(children);
   const spans = items.map((c) => (isValidElement<{ span: number }>(c) && c.type === BentoItem ? Math.min(c.props.span, fit) : 1));

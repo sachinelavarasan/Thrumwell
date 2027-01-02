@@ -9,6 +9,8 @@ import { AccountPicker } from '@/components/layout/account-picker';
 import { AppErrorScreen } from '@/components/layout/app-error';
 import { appReady, holdSplash, Launch } from '@/components/layout/launch';
 import { LockScreen } from '@/components/layout/lock-screen';
+import { RIPPLE_ROUTE, trackTouch } from '@/components/layout/ripple';
+import { ToastHost } from '@/components/ui/toast';
 import { isRecoveredName } from '@/database/profiles';
 import { ProfilesProvider, useProfiles } from '@/database/profiles-context';
 import { DatabaseProvider } from '@/database/provider';
@@ -22,9 +24,6 @@ import { clearAllReminders } from '@/services/notifications/reminders';
 import { saveWidget } from '@/services/today-widget';
 import { useAppFonts } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
-
-/** Screens for adding or recording something rise from below; going deeper slides in from the side. */
-const RISE = { animation: 'slide_from_bottom' } as const;
 
 holdSplash();
 startConnectivityMonitor();
@@ -100,7 +99,8 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
       {onboarded.data === true ? <AppTasks /> : null}
       {resolved ? (
         <LiveTrackingProvider>
-          <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right' }}>
+          {/* As in Kanakkukit: adding or recording opens as a circle from the tap, the rest moves as the phone does. */}
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             {/* Onboarding until a profile + goal exist; then the app. */}
             <Stack.Protected guard={onboarded.data === true}>
               <Stack.Screen name="(tabs)" />
@@ -108,21 +108,20 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
               <Stack.Screen name="settings/goals" />
               <Stack.Screen name="settings/daily-goals" />
               <Stack.Screen name="settings/units" />
-              <Stack.Screen name="food/add" options={RISE} />
+              <Stack.Screen name="food/add" options={RIPPLE_ROUTE} />
               <Stack.Screen name="food/[foodId]" />
               <Stack.Screen name="food/custom" />
               <Stack.Screen name="food/item/[itemId]" />
               <Stack.Screen name="food/template/[templateId]" />
               <Stack.Screen name="food/save-meal" />
-              <Stack.Screen name="weight/log" options={RISE} />
-              <Stack.Screen name="analyze/index" options={RISE} />
+              <Stack.Screen name="weight/log" options={RIPPLE_ROUTE} />
+              <Stack.Screen name="analyze/index" options={RIPPLE_ROUTE} />
               <Stack.Screen name="analyze/barcode" />
               <Stack.Screen name="analyze/review/[analysisId]" />
               <Stack.Screen name="food/product/[productId]" />
               <Stack.Screen name="food/product/edit" />
-              <Stack.Screen name="settings/ai" />
-              <Stack.Screen name="workout/new" options={RISE} />
-              <Stack.Screen name="track" options={RISE} />
+              <Stack.Screen name="workout/new" options={RIPPLE_ROUTE} />
+              <Stack.Screen name="track" options={RIPPLE_ROUTE} />
               <Stack.Screen name="workout/strength" />
               <Stack.Screen name="workout/cardio" />
               <Stack.Screen name="workout/routines" />
@@ -131,10 +130,11 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
               <Stack.Screen name="exercise/index" />
               <Stack.Screen name="exercise/[exerciseId]" />
               <Stack.Screen name="weight/history" />
-              <Stack.Screen name="measurements/log" options={RISE} />
+              <Stack.Screen name="measurements/log" options={RIPPLE_ROUTE} />
               <Stack.Screen name="reports/day" />
               <Stack.Screen name="reports/week" />
               <Stack.Screen name="reports/month" />
+              <Stack.Screen name="reports/custom" />
               <Stack.Screen name="settings/reminders" />
               <Stack.Screen name="settings/health" />
               <Stack.Screen name="settings/data" />
@@ -207,10 +207,13 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={trackTouch}>
       <ProfilesProvider>
         <ActiveProfileApp />
       </ProfilesProvider>
+      <ThemeProvider>
+        <ToastHost />
+      </ThemeProvider>
       <Launch />
     </GestureHandlerRootView>
   );

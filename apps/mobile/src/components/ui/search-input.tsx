@@ -11,12 +11,15 @@ export function SearchInput({
   placeholder,
   label = 'Search',
   autoFocus,
+  onSpeak,
 }: {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
   label?: string;
   autoFocus?: boolean;
+  /** Shows a microphone while the field is empty. */
+  onSpeak?: () => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -39,6 +42,10 @@ export function SearchInput({
       {value ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => onChangeText('')} hitSlop={12}>
           <Icon name="close-circle" color="textTertiary" size={20} />
+        </Pressable>
+      ) : onSpeak ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Add by voice" onPress={onSpeak} hitSlop={12}>
+          <Icon name="microphone-outline" color="accent" size={22} />
         </Pressable>
       ) : null}
     </View>

@@ -4,7 +4,19 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, ErrorState, IconButton, InputField, LoadingState, Stepper, Surface } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  ConfirmationDialog,
+  ErrorState,
+  ErrorToast,
+  IconButton,
+  InputField,
+  LoadingState,
+  Stepper,
+  Surface,
+  showToast,
+} from '@/components/ui';
 import { useRepositories } from '@/database/context';
 import { ExercisePicker } from '@/features/workouts/components';
 import { draftKey } from '@/features/workouts/format';
@@ -76,7 +88,13 @@ function RoutineForm({ id, initialName, initialItems }: { id?: string; initialNa
     setSubmitted(true);
     if (!name.trim() || rows.length === 0) return;
     // From a workout there is no list behind this screen, so show the routine in it.
-    save.mutate({ id, input: { name, items: rows } }, { onSuccess: () => (id ? done() : router.dismissTo('/workout/routines')) });
+    save.mutate({ id, input: { name, items: rows } }, {
+      onSuccess: () => {
+        showToast({ type: 'success', text1: 'Routine saved' });
+        if (id) done();
+        else router.dismissTo('/workout/routines');
+      },
+    });
   };
 
   return (
@@ -144,8 +162,8 @@ function RoutineForm({ id, initialName, initialItems }: { id?: string; initialNa
           Add at least one exercise.
         </AppText>
       ) : null}
-      {save.isError ? <ErrorState title="Couldn't save the routine" message="Nothing was saved. Try again." /> : null}
-      {remove.isError ? <ErrorState title="Couldn't delete the routine" /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save the routine" message="Nothing was saved. Try again." /> : null}
+      {remove.isError ? <ErrorToast title="Couldn't delete the routine" /> : null}
       <Button label="Save routine" onPress={submit} loading={save.isPending} fullWidth />
       {id ? (
         <>
@@ -160,7 +178,12 @@ function RoutineForm({ id, initialName, initialItems }: { id?: string; initialNa
             onCancel={() => setConfirming(false)}
             onConfirm={() => {
               setConfirming(false);
-              remove.mutate(id, { onSuccess: done });
+              remove.mutate(id, {
+                onSuccess: () => {
+                  showToast({ type: 'success', text1: 'Routine deleted' });
+                  done();
+                },
+              });
             }}
           />
         </>

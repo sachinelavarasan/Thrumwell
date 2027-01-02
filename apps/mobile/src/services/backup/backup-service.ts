@@ -24,7 +24,7 @@ import { defaultDatabaseDirectory } from 'expo-sqlite';
 
 import { getActiveDatabaseName, getActiveProfile, loadProfilesState } from '@/database/profiles';
 import { getPhotoDir, PHOTO_DIR } from '@/lib/image';
-import { setGatewayToken } from '@/services/ai/token';
+import { clearGatewayToken } from '@/services/ai/token';
 import { syncReminders } from '@/services/notifications/reminders';
 
 import { decryptBackup, encryptBackup, fromBase64, isEncryptedBackup, toBase64, type EncryptedBackup } from './envelope';
@@ -251,6 +251,6 @@ export async function clearAllData(db: Db, repos: Pick<Repositories, 'reminders'
   wipeUserData(db);
   const dir = photoDir();
   if (dir.exists) dir.delete();
-  if (loadProfilesState().profiles.length <= 1) await setGatewayToken(null);
+  if (loadProfilesState().profiles.length <= 1) await clearGatewayToken();
   await syncReminders(repos.reminders.getAll()).catch(() => {});
 }

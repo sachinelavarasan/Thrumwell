@@ -5,21 +5,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRepositories } from '@/database/context';
 import { eatenAtFor } from '@/features/food/format';
 import { foodKeys } from '@/features/food/queries';
-import { useSettings } from '@/features/settings/use-settings';
 import { keepPhoto, type PreparedPhoto } from '@/lib/image';
-import { AiError, analyzePhoto, estimateItem, resolveGatewayUrl } from '@/services/ai/gateway';
+import { AiError, analyzePhoto, estimateItem } from '@/services/ai/gateway';
 
 import { toLogItems, type ReviewItem } from './draft';
 
 export const analyzeKeys = {
   analysis: (id: string) => ['ai', 'analysis', id] as const,
 };
-
-/** Gateway base URL (settings override → build default), or null when not set up. */
-export function useGatewayUrl(): string | null | undefined {
-  const settings = useSettings();
-  return settings.data ? resolveGatewayUrl(settings.data.aiGatewayUrl) : undefined;
-}
 
 /** A stored analysis + its validated response (null if the stored JSON is unusable). */
 export function useAnalysis(id: string) {
@@ -42,12 +35,11 @@ export function useAnalysis(id: string) {
  */
 export function useAnalyzePhoto() {
   const { aiHistory } = useRepositories();
-  const baseUrl = useGatewayUrl() ?? null;
   return useMutation({
     mutationFn: async ({ photo, hint }: { photo: PreparedPhoto; hint?: string }) => {
       const started = Date.now();
       try {
-        const res = await analyzePhoto(baseUrl, { imageBase64: photo.base64, mimeType: 'image/jpeg', hint });
+        const res = await analyzePhoto({ imageBase64: photo.base64, mimeType: 'image/jpeg', hint });
         const photoPath = await keepPhoto(photo.uri, newId());
         return aiHistory.record({
           kind: 'photo',
@@ -60,7 +52,7 @@ export function useAnalyzePhoto() {
         });
       } catch (e) {
         // Only requests that reached (or tried to reach) the gateway are history.
-        if (e instanceof AiError && e.kind !== 'offline' && e.kind !== 'not_configured') {
+        if (e instanceof AiError && e.kind !== 'offline') {
           aiHistory.record({ kind: 'photo', status: 'error', error: e.kind, hintText: hint, latencyMs: Date.now() - started });
         }
         throw e;
@@ -71,12 +63,11 @@ export function useAnalyzePhoto() {
 
 export function useEstimateItem() {
   const { aiHistory } = useRepositories();
-  const baseUrl = useGatewayUrl() ?? null;
   return useMutation({
     mutationFn: async ({ name, grams }: { name: string; grams: number }) => {
       const started = Date.now();
       try {
-        const res = await estimateItem(baseUrl, { name, grams });
+        const res = await estimateItem({ name, grams });
         aiHistory.record({
           kind: 'item',
           status: 'ok',
@@ -87,7 +78,7 @@ export function useEstimateItem() {
         });
         return res.estimate;
       } catch (e) {
-        if (e instanceof AiError && e.kind !== 'offline' && e.kind !== 'not_configured') {
+        if (e instanceof AiError && e.kind !== 'offline') {
           aiHistory.record({ kind: 'item', status: 'error', error: e.kind, hintText: name, latencyMs: Date.now() - started });
         }
         throw e;

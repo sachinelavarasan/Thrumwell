@@ -143,7 +143,7 @@ describe('food diary', () => {
     expect(await screen.findByText(/^Yesterday, /)).toBeTruthy();
     fireEvent.press(await screen.findByRole('button', { name: 'Copy breakfast to today' }));
 
-    expect(await screen.findByText('Breakfast copied to today.')).toBeTruthy();
+    expect(await screen.findByText('Breakfast copied to today')).toBeTruthy();
     expect(meal(handle, 'breakfast').totals.calories).toBe(logged.calories);
     expect(meal(handle, 'breakfast', yesterday).totals.calories).toBe(logged.calories);
   });

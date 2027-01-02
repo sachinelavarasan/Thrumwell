@@ -1,12 +1,11 @@
 import { beforeEach, expect, it, jest } from '@jest/globals';
 
-import { mockFetch, mockNet, resetNet } from '@/test/network-mocks';
+import { mockFetch, resetNet } from '@/test/network-mocks';
 
-import { checkGateway, estimateItem } from './gateway';
+import { estimateItem } from './gateway';
 import { integrityToken } from './integrity';
 
 jest.mock('@/services/network/connectivity', () => require('@/test/network-mocks').connectivityMock);
-jest.mock('@/services/ai/token', () => require('@/test/network-mocks').tokenMock);
 const mockNative = {
   prepareIntegrityTokenProviderAsync: jest.fn(async (_project: string) => {}),
   requestIntegrityCheckAsync: jest.fn(async (hash: string) => `proof-of-${hash}`),
@@ -39,7 +38,7 @@ beforeEach(() => {
 
 it('sends the built-in token, the app name and a proof tied to the request', async () => {
   const calls = answer();
-  await estimateItem(OURS, { name: 'Dosa', grams: 80 });
+  await estimateItem({ name: 'Dosa', grams: 80 });
   expect(headers(calls[0]!)).toMatchObject({
     Authorization: 'Bearer built-in',
     'X-Thrumwell-Client': expect.stringMatching(/^android\/[\d.]+$/),
@@ -47,28 +46,13 @@ it('sends the built-in token, the app name and a proof tied to the request', asy
   });
 });
 
-it('never gives the built-in token or a proof to another address', async () => {
-  const calls = answer();
-  await estimateItem('https://someone-else.test', { name: 'Dosa', grams: 80 });
-  expect(headers(calls[0]!)).not.toHaveProperty('Authorization');
-  expect(headers(calls[0]!)).not.toHaveProperty('X-Integrity-Token');
-});
-
-it('prefers a token typed in settings, which needs no proof', async () => {
-  mockNet.token = 'mine';
-  const calls = answer();
-  await estimateItem(OURS, { name: 'Dosa', grams: 80 });
-  expect(headers(calls[0]!).Authorization).toBe('Bearer mine');
-  expect(mockNative.requestIntegrityCheckAsync).not.toHaveBeenCalled();
-});
-
 it('still sends the request when no proof can be made', async () => {
   const calls = answer();
   mockInstalled = false; // a build from before the native module
-  await estimateItem(OURS, { name: 'Dosa', grams: 80 });
+  await estimateItem({ name: 'Dosa', grams: 80 });
   mockInstalled = true;
   mockNative.requestIntegrityCheckAsync.mockRejectedValueOnce(new Error('no Play')).mockRejectedValueOnce(new Error('no Play'));
-  await estimateItem(OURS, { name: 'Dosa', grams: 80 });
+  await estimateItem({ name: 'Dosa', grams: 80 });
   expect(calls).toHaveLength(2);
   for (const c of calls) expect(headers(c)).not.toHaveProperty('X-Integrity-Token');
 });
@@ -81,11 +65,9 @@ it('starts over once when the token provider has expired', async () => {
   expect(mockNative.prepareIntegrityTokenProviderAsync).toHaveBeenCalledTimes(1);
 });
 
-it('tests the connection with the token, and explains a refused app', async () => {
-  const calls = mockFetch(() => ({ status: 401, body: {} }));
-  await expect(checkGateway(OURS, 'typed')).rejects.toMatchObject({ kind: 'unauthorized' });
-  expect(calls[0]!.url).toBe(`${OURS}/api/ai/check`);
-  expect(headers(calls[0]!).Authorization).toBe('Bearer typed');
+it('explains a refused app', async () => {
+  mockFetch(() => ({ status: 401, body: {} }));
+  await expect(estimateItem({ name: 'Dosa', grams: 80 })).rejects.toMatchObject({ kind: 'unauthorized' });
   mockFetch(() => ({ status: 403, body: {} }));
-  await expect(estimateItem(OURS, { name: 'Dosa', grams: 80 })).rejects.toMatchObject({ kind: 'not_verified' });
+  await expect(estimateItem({ name: 'Dosa', grams: 80 })).rejects.toMatchObject({ kind: 'not_verified' });
 });

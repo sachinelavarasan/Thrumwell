@@ -8,15 +8,23 @@ const identity = <T>(x: T): T => x;
 export const createAnimatedComponent = identity;
 export const useSharedValue = <T>(initial: T) => ({
   value: initial,
+  get() {
+    return this.value;
+  },
   set(next: T) {
     this.value = next;
   },
 });
 export const useAnimatedProps = <T>(fn: () => T): T => fn();
 export const useAnimatedStyle = <T>(fn: () => T): T => fn();
-export const withTiming = identity;
+export const withTiming = <T>(to: T, _config?: unknown, done?: (finished: boolean) => void): T => {
+  done?.(true);
+  return to;
+};
 export const withDelay = <T>(_ms: number, x: T): T => x;
-export const Easing = { out: () => identity, in: () => identity, cubic: identity, linear: identity, back: () => identity };
+export const withSequence = <T>(...steps: T[]): T => steps[steps.length - 1]!;
+export const ReduceMotion = { System: 'system', Always: 'always', Never: 'never' } as const;
+export const Easing = { out: () => identity, in: () => identity, cubic: identity, linear: identity, back: () => identity, bezier: () => identity };
 
 /** Called by react-native-gesture-handler's GestureDetector; our gestures run on the JS thread, so it has nothing to do. */
 export const useEvent = () => () => {};

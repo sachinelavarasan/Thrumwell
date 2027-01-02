@@ -4,9 +4,15 @@
  * refreshed (in place, silently) as GPS fixes arrive, which the background
  * task receives every few seconds even with the screen off.
  *
+ * The numbers go into the notification Android already requires for the GPS
+ * service, so there is only one. Installs without that native code get a
+ * second, separate notification instead.
+ *
  * Optional: if notifications aren't allowed, tracking works the same.
  */
 import * as Notifications from 'expo-notifications';
+
+import { canUpdateTrackingNotification, updateTrackingNotification } from '@/services/tracking-notification';
 
 import {
   formatClock,
@@ -63,6 +69,12 @@ async function ensureChannel(): Promise<void> {
 export async function showLiveNotification(s: LiveSession, now = Date.now(), force = false): Promise<void> {
   if (!force && now - lastShownAt < LIVE_NOTIFICATION_INTERVAL_MS) return;
   lastShownAt = now;
+  if (canUpdateTrackingNotification) {
+    const { title, body } = liveNotificationContent(s, now);
+    // Not up yet (the service takes a moment to start): try again with the next GPS fix.
+    if (!updateTrackingNotification(title, body)) lastShownAt = 0;
+    return;
+  }
   try {
     if (!(await Notifications.getPermissionsAsync()).granted) return;
     await ensureChannel();

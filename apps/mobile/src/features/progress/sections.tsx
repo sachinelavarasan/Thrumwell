@@ -340,6 +340,13 @@ export function OverviewSection({
           iconColor="accent"
           title="Monthly report"
           onPress={() => router.push('/reports/month')}
+        />
+        <ListRow
+          flush
+          icon="calendar-range"
+          iconColor="accent"
+          title="Custom report"
+          onPress={() => router.push('/reports/custom')}
           last
         />
       </Reveal>

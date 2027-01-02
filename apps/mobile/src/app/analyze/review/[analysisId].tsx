@@ -12,7 +12,7 @@ import {
   Button,
   ConfirmationDialog,
   EmptyState,
-  ErrorState,
+  ErrorToast,
   Icon,
   IconButton,
   InputField,
@@ -20,6 +20,7 @@ import {
   SegmentedControl,
   Surface,
 } from '@/components/ui';
+import { loggedToast } from '@/features/food/logged-toast';
 import {
   draftFromAnalysis,
   isUncertain,
@@ -258,13 +259,18 @@ function ReviewEditor({
           remove {missing.length === 1 ? 'it' : 'them'} to save.
         </AppText>
       ) : null}
-      {save.isError ? <ErrorState title="Couldn't save this meal" message="Nothing was saved. Try again." /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save this meal" message="Nothing was saved. Try again." /> : null}
       <Button
         label={`Save to ${MEAL_LABELS[meal].toLowerCase()}`}
         onPress={() =>
           save.mutate(
             { analysisId, photoPath, items, mealType: meal, localDate: date },
-            { onSuccess: () => router.dismissTo(diaryOn(date)) },
+            {
+              onSuccess: () => {
+                loggedToast(meal, date);
+                router.dismissTo(diaryOn(date));
+              },
+            },
           )
         }
         disabled={!canSave}

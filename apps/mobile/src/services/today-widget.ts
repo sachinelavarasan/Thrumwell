@@ -8,6 +8,8 @@ interface TodayWidgetNative {
   save(snapshot: string): void;
   canAdd(): boolean;
   add(): boolean;
+  /** Missing in the first builds with the widget. */
+  useLink?(): boolean;
 }
 
 const native = requireOptionalNativeModule<TodayWidgetNative>('ThrumwellTodayWidget');
@@ -48,5 +50,18 @@ export function addWidget(): void {
     native?.add();
   } catch {
     // The launcher said no; the widget can still be added from the home screen.
+  }
+}
+
+/**
+ * Uses up the link that opened the app. False when it is an old one: Android
+ * hands the same link out again when the app restarts, so a widget tap would
+ * open Add food on every start after it.
+ */
+export function takeLaunchLink(): boolean {
+  try {
+    return native?.useLink?.() ?? true;
+  } catch {
+    return true;
   }
 }

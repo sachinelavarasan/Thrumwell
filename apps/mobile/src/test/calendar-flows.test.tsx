@@ -74,9 +74,11 @@ describe('calendar', () => {
 
   it('picks a week by any day in it', async () => {
     open('/reports/week');
-    fireEvent.press(await screen.findByRole('button', { name: weekLabel(weekStartOf(today, 1)) }));
+    // The calendar opens on the month the week starts in, which may not be today's.
+    const thisWeek = weekStartOf(today, 1);
+    fireEvent.press(await screen.findByRole('button', { name: weekLabel(thisWeek) }));
     fireEvent.press(button('Previous month'));
-    const target = `${shiftMonth(monthOf(today), -1)}-10`;
+    const target = `${shiftMonth(monthOf(thisWeek), -1)}-10`;
     fireEvent.press(button(dateLabel(target, today)));
     expect(await screen.findByRole('button', { name: weekLabel(weekStartOf(target, 1)) })).toBeTruthy();
   });

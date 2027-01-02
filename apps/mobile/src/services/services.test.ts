@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { createTestDatabase } from '@/test/render';
 import { mockFetch, mockNet, resetNet } from '@/test/network-mocks';
 
-import { analyzePhoto, estimateItem, resolveGatewayUrl } from './ai/gateway';
+import { analyzePhoto, estimateItem, gatewayUrl } from './ai/gateway';
 import { lookupBarcode } from './barcode/lookup';
 
 jest.mock('@/services/network/connectivity', () => require('@/test/network-mocks').connectivityMock);
@@ -31,19 +31,25 @@ const analysis = {
   notes: '',
 };
 
-beforeEach(resetNet);
+beforeEach(() => {
+  resetNet();
+  process.env.EXPO_PUBLIC_AI_GATEWAY_URL = `${URL_}/`;
+  delete process.env.EXPO_PUBLIC_AI_APP_TOKEN;
+});
 
 describe('AI gateway client', () => {
-  it('resolves the gateway address', () => {
-    expect(resolveGatewayUrl('https://a.example/')).toBe('https://a.example');
-    expect(resolveGatewayUrl('')).toBeNull();
-    expect(resolveGatewayUrl('not a url')).toBeNull();
+  it('always has a gateway address', () => {
+    expect(gatewayUrl()).toBe(URL_);
+    for (const bad of ['', 'not a url']) {
+      process.env.EXPO_PUBLIC_AI_GATEWAY_URL = bad;
+      expect(gatewayUrl()).toBe('https://api-thrumwell.vercel.app');
+    }
   });
 
   it('posts the photo with the token and validates the reply', async () => {
-    mockNet.token = 'secret-token';
+    process.env.EXPO_PUBLIC_AI_APP_TOKEN = 'secret-token';
     const calls = mockFetch(() => ({ status: 200, body: { analysis, model: 'gemini-test' } }));
-    const res = await analyzePhoto(URL_, { imageBase64: 'aGVsbG8=', hint: '  homemade ' });
+    const res = await analyzePhoto({ imageBase64: 'aGVsbG8=', hint: '  homemade ' });
     expect(res.analysis.items[0]!.name).toBe('Idli');
     expect(calls[0]!.url).toBe('https://gw.test/api/ai/photo');
     expect((calls[0]!.init.headers as Record<string, string>).Authorization).toBe('Bearer secret-token');
@@ -55,10 +61,8 @@ describe('AI gateway client', () => {
   });
 
   it('maps failures to user-facing kinds', async () => {
-    await expect(analyzePhoto(null, { imageBase64: 'x' })).rejects.toMatchObject({ kind: 'not_configured' });
-
     mockNet.status = 'offline';
-    await expect(analyzePhoto(URL_, { imageBase64: 'x' })).rejects.toMatchObject({ kind: 'offline' });
+    await expect(analyzePhoto({ imageBase64: 'x' })).rejects.toMatchObject({ kind: 'offline' });
     mockNet.status = 'online';
 
     const cases: [number, unknown, string][] = [
@@ -69,20 +73,20 @@ describe('AI gateway client', () => {
     ];
     for (const [status, body, kind] of cases) {
       mockFetch(() => ({ status, body }));
-      await expect(analyzePhoto(URL_, { imageBase64: 'x' })).rejects.toMatchObject({ kind });
+      await expect(analyzePhoto({ imageBase64: 'x' })).rejects.toMatchObject({ kind });
     }
     mockFetch(() => ({ status: 422, body: { statusCode: 422, code: 'ANALYSIS_FAILED', message: 'Try a clearer photo.' } }));
-    await expect(analyzePhoto(URL_, { imageBase64: 'x' })).rejects.toMatchObject({ message: 'Try a clearer photo.' });
+    await expect(analyzePhoto({ imageBase64: 'x' })).rejects.toMatchObject({ message: 'Try a clearer photo.' });
 
     // A reply that doesn't match the contract is never shown.
     mockFetch(() => ({ status: 200, body: { analysis: { ...analysis, items: [{ name: 'x', calories: -5 }] }, model: 'm' } }));
-    await expect(analyzePhoto(URL_, { imageBase64: 'x' })).rejects.toMatchObject({ kind: 'invalid_response' });
+    await expect(analyzePhoto({ imageBase64: 'x' })).rejects.toMatchObject({ kind: 'invalid_response' });
   });
 
   it('estimates an item', async () => {
     const estimate = { calories: 168, proteinG: 4, carbsG: 26, fatG: 5, fiberG: 1, confidence: 0.7, unknownFood: false };
     const calls = mockFetch(() => ({ status: 200, body: { estimate, model: 'm' } }));
-    expect((await estimateItem(URL_, { name: ' Dosa ', grams: 80 })).estimate).toEqual(estimate);
+    expect((await estimateItem({ name: ' Dosa ', grams: 80 })).estimate).toEqual(estimate);
     expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ name: 'Dosa', grams: 80 });
     expect((calls[0]!.init.headers as Record<string, string>).Authorization).toBeUndefined();
   });

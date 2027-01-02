@@ -17,6 +17,7 @@ import {
   SectionHeader,
   SegmentedControl,
   Surface,
+  showToast,
 } from '@/components/ui';
 import { dateLabel, todayLocal } from '@/features/food/format';
 import { shortDate } from '@/features/progress/format';
@@ -80,7 +81,12 @@ export default function ExerciseDetailScreen() {
                 onCancel={() => setConfirming(false)}
                 onConfirm={() => {
                   setConfirming(false);
-                  archive.mutate(e.id, { onSuccess: () => goBackOr('/exercise') });
+                  archive.mutate(e.id, {
+                    onSuccess: () => {
+                      showToast({ type: 'success', text1: 'Exercise removed' });
+                      goBackOr('/exercise');
+                    },
+                  });
                 }}
               />
             </>

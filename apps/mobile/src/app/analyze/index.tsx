@@ -4,8 +4,19 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ErrorState, IconBadge, InputField, InternetRequired, ListRow, LoadingState, Surface } from '@/components/ui';
-import { useAnalyzePhoto, useGatewayUrl } from '@/features/analyze/queries';
+import {
+  AppText,
+  Button,
+  ErrorToast,
+  IconBadge,
+  InputField,
+  InternetRequired,
+  ListRow,
+  LoadingState,
+  Surface,
+  showToast,
+} from '@/components/ui';
+import { useAnalyzePhoto } from '@/features/analyze/queries';
 import { pickPhoto, preparePhoto, type PickSource, type PreparedPhoto } from '@/lib/image';
 import { isAiError } from '@/services/ai/gateway';
 import { useIsOffline } from '@/services/network/connectivity';
@@ -20,19 +31,20 @@ export default function ScanFoodScreen() {
   const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const { colors } = useTheme();
   const offline = useIsOffline();
-  const gatewayUrl = useGatewayUrl();
   const analyze = useAnalyzePhoto();
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [hint, setHint] = useState('');
 
   const choose = async (source: PickSource) => {
-    setNotice(null);
     analyze.reset();
     const picked = await pickPhoto(source);
     if (picked.status === 'denied') {
-      setNotice('Camera permission is off. Allow it in Android settings, or choose a photo from your gallery.');
+      showToast({
+        type: 'error',
+        text1: 'Camera permission is off',
+        text2: 'Allow it in Android settings, or choose a photo from your gallery.',
+      });
       return;
     }
     if (picked.status !== 'picked') return;
@@ -40,7 +52,7 @@ export default function ScanFoodScreen() {
     try {
       setPhoto(await preparePhoto(picked.photo));
     } catch {
-      setNotice('Couldn’t open that photo. Try another one.');
+      showToast({ type: 'error', text1: 'Couldn’t open that photo', text2: 'Try another one.' });
     } finally {
       setPreparing(false);
     }
@@ -61,10 +73,9 @@ export default function ScanFoodScreen() {
   };
 
   const error = analyze.error;
-  const notConfigured = gatewayUrl === null;
 
   return (
-    <ScreenContainer>
+    <ScreenContainer ripple>
       <StackHeader title="Scan food" />
 
       <View style={styles.intro}>
@@ -103,11 +114,6 @@ export default function ScanFoodScreen() {
           <Button label="Gallery" icon="image-outline" variant="secondary" onPress={() => void choose('library')} fullWidth />
         </View>
       </View>
-      {notice ? (
-        <AppText variant="bodySecondary" color="warning" accessibilityLiveRegion="polite">
-          {notice}
-        </AppText>
-      ) : null}
 
       {photo ? (
         <>
@@ -123,18 +129,16 @@ export default function ScanFoodScreen() {
               feature="analyze your food photo using AI"
               fallback="You can continue logging food manually while offline."
             />
-          ) : notConfigured ? (
-            <ErrorState title="Photo analysis isn't set up" message="Add your AI gateway address in Profile → Photo analysis." />
           ) : null}
           {error && isAiError(error) && error.kind !== 'offline' ? (
-            <ErrorState title="Analysis didn't work" message={error.message} />
+            <ErrorToast title="Analysis didn't work" message={error.message} />
           ) : null}
           <Button
             label="Analyze"
             icon="creation"
             onPress={run}
             loading={analyze.isPending}
-            disabled={offline || notConfigured || analyze.isPending}
+            disabled={offline || analyze.isPending}
             accessibilityHint="Sends this photo to the AI service"
             fullWidth
           />

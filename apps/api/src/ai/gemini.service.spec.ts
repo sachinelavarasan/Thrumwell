@@ -71,6 +71,39 @@ describe('GeminiService.analyzePhoto', () => {
   });
 });
 
+describe('when Gemini is overloaded', () => {
+  const service = new GeminiService(configWith({}));
+  const failWith = (status: number) => generateContent.mockRejectedValueOnce(Object.assign(new Error('x'), { status }));
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('tries again and answers', async () => {
+    failWith(503);
+    failWith(503);
+    reply(JSON.stringify(analysis));
+    const result = service.analyzePhoto('aGVsbG8=', 'image/jpeg');
+    await vi.runAllTimersAsync();
+    expect((await result).items).toHaveLength(1);
+    expect(generateContent).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after three tries', async () => {
+    failWith(503);
+    failWith(503);
+    failWith(503);
+    const result = expect(service.analyzePhoto('aGVsbG8=', 'image/jpeg')).rejects.toMatchObject({ status: 503 });
+    await vi.runAllTimersAsync();
+    await result;
+    expect(generateContent).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([400, 403, 404, 429])('does not repeat a %i, which another try would not fix', async (status) => {
+    failWith(status);
+    await expect(service.analyzePhoto('aGVsbG8=', 'image/jpeg')).rejects.toMatchObject({ status: 503 });
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('GeminiService.estimateItem', () => {
   it('validates the estimate', async () => {
     const service = new GeminiService(configWith({}));

@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { ScreenContainer } from '@/components/layout/screen';
-import { Button, ErrorState, LoadingState } from '@/components/ui';
+import { Button, ErrorToast, LoadingState } from '@/components/ui';
 import { targetsSourceFor, targetsToInput } from '@/features/goals/targets';
 import { TargetsEditor } from '@/features/goals/targets-editor';
 import { useOnboardingDraft } from '@/features/profile/onboarding-draft';
@@ -87,7 +87,7 @@ export default function TargetsStep() {
     <ScreenContainer>
       <StepHeader step={3} total={3} title="Daily targets" subtitle="Suggested from your answers. Adjust anything you like." />
       <TargetsEditor control={control} suggested={plan} source={source} onUseSuggested={() => reset(targetsToInput(plan))} />
-      {complete.isError ? <ErrorState title="Couldn't save" message="Nothing was saved. Please try again." /> : null}
+      {complete.isError ? <ErrorToast title="Couldn't save" message="Nothing was saved. Please try again." /> : null}
       <Button label="Start tracking" onPress={finish} loading={complete.isPending} fullWidth />
     </ScreenContainer>
   );

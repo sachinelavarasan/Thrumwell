@@ -1,5 +1,4 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { TabBar, type TabMeta } from '@/components/layout/tab-bar';
 import { useTheme } from '@/theme/theme-provider';
@@ -14,13 +13,11 @@ const TABS: Record<string, TabMeta> = {
 
 export default function TabsLayout() {
   const { colors } = useTheme();
-  const reduced = useReducedMotion();
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} meta={TABS} />}
       screenOptions={{
         headerShown: false,
-        animation: reduced ? 'none' : 'fade',
         sceneStyle: { backgroundColor: colors.background },
       }}>
       {Object.entries(TABS).map(([name, t]) => (

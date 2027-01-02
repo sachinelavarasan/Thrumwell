@@ -2,13 +2,16 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { router, useScrollToTop } from 'expo-router';
+import { useScrollToTop } from 'expo-router';
 
 import { IconButton } from '@/components/ui/icon-button';
 import { AppText } from '@/components/ui/text';
 import { useOnboarded } from '@/features/profile/queries';
+import { goBackOr } from '@/lib/navigation';
 import { useTheme } from '@/theme/theme-provider';
 import { MaxContentWidth, Space, TouchTarget } from '@/theme/tokens';
+
+import { RippleScreen } from './ripple';
 
 /**
  * Page wrapper: theme background, safe-area top, centered max-width column.
@@ -21,6 +24,7 @@ export function ScreenContainer({
   scrollEnabled = true,
   page,
   footer,
+  ripple = false,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -31,6 +35,8 @@ export function ScreenContainer({
   page?: string;
   /** Stays on the bottom edge while the page scrolls. Pads itself clear of the system bar. */
   footer?: ReactNode;
+  /** Opens as a circle from the tap. Its route needs `RIPPLE_ROUTE`. */
+  ripple?: boolean;
 }) {
   const { colors } = useTheme();
   // Tapping the current tab again returns to the top.
@@ -43,8 +49,8 @@ export function ScreenContainer({
     scroller.current?.scrollTo({ y: 0, animated: false });
   }, [page]);
   const body = <View style={styles.column}>{children}</View>;
-  return (
-    <SafeAreaView edges={edges} style={[styles.root, { backgroundColor: colors.background }]}>
+  const content = (
+    <>
       {scroll ? (
         <ScrollView
           ref={scroller}
@@ -59,6 +65,12 @@ export function ScreenContainer({
         body
       )}
       {footer}
+    </>
+  );
+  if (ripple) return <RippleScreen>{content}</RippleScreen>;
+  return (
+    <SafeAreaView edges={edges} style={[styles.root, { backgroundColor: colors.background }]}>
+      {content}
     </SafeAreaView>
   );
 }
@@ -69,10 +81,7 @@ export function ScreenContainer({
  * setup. Home is protected until setup is done, so sending a new account
  * there would be silently ignored and leave the user stuck.
  */
-function goBack(onboarded: boolean) {
-  if (router.canGoBack()) router.back();
-  else router.replace(onboarded ? '/' : '/onboarding');
-}
+const goBack = (onboarded: boolean) => goBackOr(onboarded ? '/' : '/onboarding');
 
 /** Page title block with optional subtitle and trailing actions. */
 export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {

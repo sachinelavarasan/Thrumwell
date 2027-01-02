@@ -11,7 +11,6 @@ import type { ZodType, ZodTypeDef } from 'zod';
 import { isNetworkError, requestJson } from '@/services/network/http';
 
 import { integrityToken } from './integrity';
-import { getGatewayToken } from './token';
 
 /**
  * Client for the Thrumwell AI gateway (apps/api). The only code in the app
@@ -20,12 +19,11 @@ import { getGatewayToken } from './token';
  */
 
 export type AiErrorKind =
-  'offline' | 'not_configured' | 'unauthorized' | 'not_verified' | 'rate_limited' | 'failed' | 'unavailable' | 'timeout' | 'invalid_response';
+  'offline' | 'unauthorized' | 'not_verified' | 'rate_limited' | 'failed' | 'unavailable' | 'timeout' | 'invalid_response';
 
 const MESSAGES: Record<AiErrorKind, string> = {
   offline: 'Connect to the internet to analyze your food photo using AI. You can continue logging food manually while offline.',
-  not_configured: 'Photo analysis isn’t set up yet. Add your AI gateway address in Profile → Photo analysis.',
-  unauthorized: 'Photo analysis didn’t accept this app’s access token. Update the app, or check the token in Profile → Photo analysis.',
+  unauthorized: 'Photo analysis isn’t available in this version of the app. Update Thrumwell and try again.',
   not_verified: 'Photo analysis only works in the Google Play version of Thrumwell. Install or update it from Google Play and try again.',
   rate_limited: 'Too many AI requests in a short time. Wait a few minutes and try again.',
   failed: 'Couldn’t read a nutrition estimate from this. Try another photo, or log the food manually.',
@@ -46,40 +44,24 @@ export class AiError extends Error {
 
 export const isAiError = (e: unknown): e is AiError => e instanceof AiError;
 
-/** Settings override, else the build-time default (EXPO_PUBLIC_ = not a secret). */
-export function resolveGatewayUrl(override: string): string | null {
-  const url = (override || process.env.EXPO_PUBLIC_AI_GATEWAY_URL || '').trim().replace(/\/+$/, '');
-  return /^https?:\/\/\S+$/.test(url) ? url : null;
+/** Used by every build that doesn't name another one, over-the-air updates included. */
+const DEFAULT_GATEWAY_URL = 'https://api-thrumwell.vercel.app';
+
+/** Built into the app, never chosen by the user. Development builds point it elsewhere (EXPO_PUBLIC_ = not a secret). */
+export function gatewayUrl(): string {
+  const url = (process.env.EXPO_PUBLIC_AI_GATEWAY_URL ?? '').trim().replace(/\/+$/, '');
+  return /^https?:\/\/\S+$/.test(url) ? url : DEFAULT_GATEWAY_URL;
 }
 
-/**
- * Access for a request. A token typed in settings wins; otherwise the one built
- * into the app. That one can be read out of the app, so it isn't a secret, but it
- * is only ever sent to our own gateway, never to an address the user typed.
- */
-async function access(baseUrl: string, typed?: string): Promise<{ headers: Record<string, string>; builtIn: boolean }> {
-  const own = typed === undefined ? await getGatewayToken() : typed.trim();
-  const ours = baseUrl === resolveGatewayUrl('');
-  const token = own || (ours ? process.env.EXPO_PUBLIC_AI_APP_TOKEN : '');
+/** The token can be read out of the app, so it isn't a secret; the gateway also asks for proof of a genuine app. */
+function accessHeaders(): Record<string, string> {
+  const token = process.env.EXPO_PUBLIC_AI_APP_TOKEN;
   return {
-    builtIn: ours && !own,
-    headers: {
-      Accept: 'application/json',
-      // Names the app in the gateway's logs. Anyone can send it, so it grants nothing.
-      'X-Thrumwell-Client': `android/${Constants.expoConfig?.version ?? '0'}`,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    Accept: 'application/json',
+    // Names the app in the gateway's logs. Anyone can send it, so it grants nothing.
+    'X-Thrumwell-Client': `android/${Constants.expoConfig?.version ?? '0'}`,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
-}
-
-/** Is the gateway there, and does it accept this phone's token? `token` tries one that isn't saved yet. */
-export async function checkGateway(baseUrl: string, token?: string): Promise<void> {
-  try {
-    const { headers } = await access(baseUrl, token);
-    await requestJson(`${baseUrl}/api/ai/check`, { headers, timeoutMs: 10_000, retries: 0 });
-  } catch (e) {
-    throw toAiError(e);
-  }
 }
 
 function toAiError(e: unknown): AiError {
@@ -105,21 +87,18 @@ function toAiError(e: unknown): AiError {
 }
 
 async function post<T>(
-  baseUrl: string | null,
   path: string,
   payload: unknown,
   schema: ZodType<T, ZodTypeDef, unknown>,
   opts: { timeoutMs: number; retries: number },
 ): Promise<T> {
-  if (!baseUrl) throw new AiError('not_configured');
   const body = JSON.stringify(payload);
-  const { headers, builtIn } = await access(baseUrl);
-  const proof = builtIn ? await integrityToken(body) : null;
+  const proof = await integrityToken(body);
   try {
-    const json = await requestJson(`${baseUrl}${path}`, {
+    const json = await requestJson(`${gatewayUrl()}${path}`, {
       method: 'POST',
       headers: {
-        ...headers,
+        ...accessHeaders(),
         'Content-Type': 'application/json',
         ...(proof ? { 'X-Integrity-Token': proof } : {}),
       },
@@ -135,12 +114,10 @@ async function post<T>(
 }
 
 export function analyzePhoto(
-  baseUrl: string | null,
   input: { imageBase64: string; mimeType?: 'image/jpeg' | 'image/png' | 'image/webp'; hint?: string },
 ): Promise<AiPhotoResponse> {
   const hint = input.hint?.trim();
   return post(
-    baseUrl,
     '/api/ai/photo',
     { imageBase64: input.imageBase64, mimeType: input.mimeType ?? 'image/jpeg', ...(hint ? { hint } : {}) },
     aiPhotoResponseSchema,
@@ -149,8 +126,8 @@ export function analyzePhoto(
   );
 }
 
-export function estimateItem(baseUrl: string | null, input: { name: string; grams: number }): Promise<AiItemResponse> {
-  return post(baseUrl, '/api/ai/item', { name: input.name.trim(), grams: input.grams }, aiItemResponseSchema, {
+export function estimateItem(input: { name: string; grams: number }): Promise<AiItemResponse> {
+  return post('/api/ai/item', { name: input.name.trim(), grams: input.grams }, aiItemResponseSchema, {
     timeoutMs: 30_000,
     retries: 1,
   });

@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ErrorState, FormInput, LoadingState } from '@/components/ui';
+import { AppText, Button, ErrorToast, FormInput, LoadingState, showToast } from '@/components/ui';
 import { useProduct, useSaveProduct } from '@/features/food/product-queries';
 import {
   productDefaults,
@@ -49,6 +49,7 @@ function ProductForm({
   const submit = handleSubmit((v) =>
     save.mutate(toProductInput(v), {
       onSuccess: (saved) => {
+        showToast({ type: 'success', text1: 'Product saved' });
         if (product) router.back();
         else
           router.replace({
@@ -86,7 +87,7 @@ function ProductForm({
       <AppText variant="caption">
         Saved on this device and marked as user-entered. A later scan won&apos;t overwrite your values.
       </AppText>
-      {save.isError ? <ErrorState title="Couldn't save this product" message="Nothing was changed. Try again." /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save this product" message="Nothing was changed. Try again." /> : null}
       <Button label="Save product" onPress={submit} loading={save.isPending} fullWidth />
     </>
   );

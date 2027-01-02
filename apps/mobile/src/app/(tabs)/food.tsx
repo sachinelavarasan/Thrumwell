@@ -14,6 +14,7 @@ import {
   Reveal,
   SearchInput,
   SegmentedControl,
+  showToast,
 } from '@/components/ui';
 import { DayPicker } from '@/features/calendar/day-picker';
 import { LogTiles } from '@/features/food/components';
@@ -23,6 +24,7 @@ import { FoodLibrary, SavedMeals, SearchResults } from '@/features/food/library'
 import { useCopyMeal, useDay, useTemplates } from '@/features/food/queries';
 import { useDayGoal } from '@/features/goals/day-targets';
 import { nextMealToLog } from '@/features/today/suggestions';
+import { canSpeak } from '@/services/speech';
 import { Space } from '@/theme/tokens';
 
 type Section = 'diary' | 'foods' | 'meals';
@@ -80,28 +82,25 @@ function Diary({ date, today, onDate }: { date: string; today: string; onDate: (
   const day = useDay(date);
   const goal = useDayGoal(date);
   const copy = useCopyMeal();
-  const [notice, setNotice] = useState<string | null>(null);
 
   const nextMeal = date === today && day.data ? nextMealToLog(day.data.meals, new Date().getHours()) : null;
 
   const logParams = { date, ...(nextMeal ? { meal: nextMeal } : {}) };
-
-  const open = (next: string) => {
-    setNotice(null);
-    onDate(next);
-  };
 
   const addTo = (mealType: MealType) => router.push({ pathname: '/food/add', params: { meal: mealType, date } });
 
   const copyToToday = (mealType: MealType) =>
     copy.mutate(
       { from: { localDate: date, mealType }, to: { localDate: today, mealType } },
-      { onSuccess: () => setNotice(`${MEAL_LABELS[mealType]} copied to today.`) },
+      {
+        onSuccess: () => showToast({ type: 'success', text1: `${MEAL_LABELS[mealType]} copied to today` }),
+        onError: () => showToast({ type: 'error', text1: `Couldn’t copy ${MEAL_LABELS[mealType].toLowerCase()}`, text2: 'Try again.' }),
+      },
     );
 
   return (
     <>
-      <DayPicker date={date} today={today} onChange={open} />
+      <DayPicker date={date} today={today} onChange={onDate} />
       {day.isError ? (
         <ErrorState title="Couldn't load your diary" message="Your entries are safe on this device. Try again." />
       ) : !day.data ? (
@@ -119,6 +118,16 @@ function Diary({ date, today, onDate }: { date: string; today: string; onDate: (
                   icon: 'camera-outline',
                   onPress: () => router.push({ pathname: '/analyze', params: logParams }),
                 },
+                ...(canSpeak
+                  ? [
+                      {
+                        label: 'Speak',
+                        spoken: 'Add food by voice',
+                        icon: 'microphone-outline' as const,
+                        onPress: () => router.push({ pathname: '/food/add', params: { ...logParams, voice: '1' } }),
+                      },
+                    ]
+                  : []),
                 {
                   label: 'Barcode',
                   icon: 'barcode-scan',
@@ -128,11 +137,6 @@ function Diary({ date, today, onDate }: { date: string; today: string; onDate: (
               ]}
             />
           </Reveal>
-          {notice ? (
-            <AppText variant="bodySecondary" color="positive" accessibilityLiveRegion="polite">
-              {notice}
-            </AppText>
-          ) : null}
           <Reveal index={3}>
             <View style={styles.meals}>
               {day.data.meals.map((meal) => (

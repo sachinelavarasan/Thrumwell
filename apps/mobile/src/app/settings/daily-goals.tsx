@@ -3,7 +3,17 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ErrorState, IconBadge, InputField, LoadingState, Surface } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  ErrorState,
+  ErrorToast,
+  IconBadge,
+  InputField,
+  LoadingState,
+  Surface,
+  showToast,
+} from '@/components/ui';
 import { DAILY_GOALS, dailyGoalText, parseDailyGoal, type DailyGoalKey, type DailyGoalSpec } from '@/features/goals/daily-goals';
 import { useSettings, useUpdateSetting } from '@/features/settings/use-settings';
 import { goBackOr } from '@/lib/navigation';
@@ -46,6 +56,7 @@ function GoalsForm({ settings }: { settings: AppSettings }) {
       for (const { spec, value } of parsed) {
         if (value !== settings[spec.key]) await update.mutateAsync({ key: spec.key, value: value! });
       }
+      showToast({ type: 'success', text1: 'Daily goals saved' });
       goBackOr('/profile');
     } catch {
       setFailed(true);
@@ -82,7 +93,7 @@ function GoalsForm({ settings }: { settings: AppSettings }) {
           </View>
         ))}
       </Surface>
-      {failed ? <ErrorState title="Couldn't save your goals" message="Try again." /> : null}
+      {failed ? <ErrorToast title="Couldn't save your goals" message="Try again." /> : null}
       <Button label="Save" onPress={() => void save()} loading={update.isPending} fullWidth />
     </>
   );

@@ -32,6 +32,12 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
       ],
     },
     {
+      title: 'Adding food by voice (optional)',
+      paragraphs: [
+        "When you tap the microphone, your phone's own speech recognition turns what you say into text. Thrumwell never records, stores or receives the audio, and matches the text to foods on your phone. Depending on your phone, its speech service (usually Google's) may process the audio online under its own terms.",
+      ],
+    },
+    {
       title: 'Barcode lookup (optional)',
       paragraphs: [
         "When you scan a product that is not already saved on your device, only the barcode number is sent from your phone to Open Food Facts to fetch the product's nutrition label. The result is then saved on your device.",
@@ -68,7 +74,7 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
     {
       title: 'Permissions',
       paragraphs: [
-        'Camera: to photograph meals and scan barcodes. Location and physical activity: for live walk and run tracking, as above. Notifications: for the reminders you turn on, the live tracking notification and the end of a rest between sets, scheduled on the phone. Alarms & reminders (optional): so those arrive on time. Health Connect: as above. Photos you pick come through the system photo picker, so Thrumwell does not ask for access to your storage.',
+        'Camera: to photograph meals and scan barcodes. Microphone: to add food by voice, only while the listening panel is open. Location and physical activity: for live walk and run tracking, as above. Notifications: for the reminders you turn on, the live tracking notification and the end of a rest between sets, scheduled on the phone. Alarms & reminders (optional): so those arrive on time. Health Connect: as above. Photos you pick come through the system photo picker, so Thrumwell does not ask for access to your storage.',
       ],
     },
     {

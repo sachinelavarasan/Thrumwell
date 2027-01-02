@@ -42,6 +42,7 @@
     "expo-crypto": "~57.0.4",
     "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.2",
+    "expo-haptics": "~57.0.3",
     "expo-image": "~57.0.3",
     "expo-image-manipulator": "~57.0.14",
     "expo-image-picker": "~57.0.14",
@@ -54,6 +55,7 @@
     "expo-secure-store": "~57.0.4",
     "expo-sensors": "~57.0.3",
     "expo-sharing": "~57.0.27",
+    "expo-speech-recognition": "^58.2.0",
     "expo-splash-screen": "~57.0.8",
     "expo-sqlite": "~57.0.7",
     "expo-status-bar": "~57.0.1",
@@ -103,6 +105,7 @@
     "moduleNameMapper": {
       "^react-native-reanimated$": "<rootDir>/src/test/mocks/reanimated.ts",
       "^react-native-reanimated/mock$": "<rootDir>/src/test/mocks/reanimated-impl.ts",
+      "^react-native-worklets$": "<rootDir>/src/test/mocks/worklets.ts",
       "^react-native-health-connect$": "<rootDir>/src/test/mocks/health-connect.ts",
       "^expo-notifications$": "<rootDir>/src/test/mocks/expo-notifications.ts",
       "^expo-file-system$": "<rootDir>/src/test/mocks/expo-file-system.ts",

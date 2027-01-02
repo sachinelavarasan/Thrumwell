@@ -6,6 +6,7 @@ import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-li
 
 import ProgressScreen from '@/app/(tabs)/progress';
 import LogMeasurementsScreen from '@/app/measurements/log';
+import CustomReportScreen from '@/app/reports/custom';
 import DailyReportScreen from '@/app/reports/day';
 import MonthlyReportScreen from '@/app/reports/month';
 import WeeklyReportScreen from '@/app/reports/week';
@@ -13,7 +14,7 @@ import WeightHistoryScreen from '@/app/weight/history';
 import LogWeightScreen from '@/app/weight/log';
 import WorkoutDetailScreen from '@/app/workout/[workoutId]';
 import { eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
-import { weekLabel } from '@/features/progress/format';
+import { periodLabel, weekLabel } from '@/features/progress/format';
 import { WeekReviewPrompt } from '@/features/progress/week-review';
 
 import { fsMock, resetFileSystem } from './mocks/expo-file-system';
@@ -28,6 +29,7 @@ const routes = {
   'reports/day': DailyReportScreen,
   'reports/week': WeeklyReportScreen,
   'reports/month': MonthlyReportScreen,
+  'reports/custom': CustomReportScreen,
   'workout/[workoutId]': WorkoutDetailScreen,
 };
 
@@ -412,5 +414,25 @@ describe('reports', () => {
     fireEvent.press(screen.getByText('Bench press (barbell)'));
     expect(await screen.findByText('5 reps × 70 kg')).toBeTruthy();
     expect(prId).toBeTruthy();
+  });
+});
+
+describe('custom report', () => {
+  it('covers the dates chosen', async () => {
+    const h = onboardedDb();
+    eat(h, today);
+    eat(h, shiftDate(today, -40));
+    renderRouter(routes, { initialUrl: '/reports/custom', wrapper: createWrapper(h).Wrapper });
+
+    expect(await screen.findByText(/^Logged 1 of 30 days/)).toBeTruthy();
+    fireEvent.press(screen.getByText('90 days'));
+    expect(await screen.findByText(/^Average per logged day, by week. Logged 2 of \d+ days/)).toBeTruthy();
+
+    // Starting today leaves one day, and no preset chosen.
+    fireEvent.press(screen.getByRole('button', { name: periodLabel(shiftDate(today, -89), shiftDate(today, -89)) }));
+    fireEvent.press(await screen.findByText('Today'));
+    expect(await screen.findByText(/^Logged 1 of 1 days/)).toBeTruthy();
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(screen.getByLabelText('Share report')).toBeTruthy();
   });
 });

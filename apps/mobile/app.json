@@ -35,7 +35,6 @@
         "android.permission.SCHEDULE_EXACT_ALARM"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -62,6 +61,13 @@
         {
           "cameraPermission": "Thrumwell uses the camera to photograph meals and scan food barcodes.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Thrumwell uses the microphone so you can add food by voice.",
+          "speechRecognitionPermission": "Thrumwell uses speech recognition to turn what you say into foods."
         }
       ],
       [

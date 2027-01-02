@@ -6,7 +6,16 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, ErrorState, FormInput, LoadingState, SegmentedControl } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  ConfirmationDialog,
+  ErrorToast,
+  FormInput,
+  LoadingState,
+  SegmentedControl,
+  showToast,
+} from '@/components/ui';
 import { useArchiveCustomFood, useFood, useSaveCustomFood } from '@/features/food/queries';
 import {
   customFoodDefaults,
@@ -52,6 +61,7 @@ function CustomFoodForm({ food, params }: { food: FoodRecord | null; params: { m
       { id: food?.id, input: toCustomFoodInput(values) },
       {
         onSuccess: (saved) => {
+          showToast({ type: 'success', text1: 'Food saved' });
           if (food) goBackOr('/food');
           // From the add flow: go straight to logging the new food.
           else router.replace({ pathname: '/food/[foodId]', params: { foodId: saved.id, meal: params.meal, date: params.date } });
@@ -116,7 +126,7 @@ function CustomFoodForm({ food, params }: { food: FoodRecord | null; params: { m
       </View>
       <AppText variant="caption">Saved on this device and marked as user-entered. Values are stored per 100 g.</AppText>
 
-      {save.isError ? <ErrorState title="Couldn't save this food" message="Nothing was changed. Try again." /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save this food" message="Nothing was changed. Try again." /> : null}
       <Button label={food ? 'Save changes' : 'Save food'} onPress={submit} loading={save.isPending} fullWidth />
       {food ? (
         <>
@@ -130,7 +140,12 @@ function CustomFoodForm({ food, params }: { food: FoodRecord | null; params: { m
             onCancel={() => setConfirming(false)}
             onConfirm={() => {
               setConfirming(false);
-              archive.mutate(food.id, { onSuccess: () => router.dismissTo('/food') });
+              archive.mutate(food.id, {
+                onSuccess: () => {
+                  showToast({ type: 'success', text1: 'Food deleted' });
+                  router.dismissTo('/food');
+                },
+              });
             }}
           />
         </>

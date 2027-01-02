@@ -5,7 +5,16 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, ErrorState, InputField, LoadingState } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  ConfirmationDialog,
+  ErrorState,
+  ErrorToast,
+  InputField,
+  LoadingState,
+  showToast,
+} from '@/components/ui';
 import { DateSelector } from '@/features/calendar/date-selector';
 import { eatenAtFor, parsePositive, todayLocal } from '@/features/food/format';
 import { useGoal } from '@/features/profile/queries';
@@ -25,7 +34,7 @@ export default function LogWeightScreen() {
   const existing = useWeighIn(id ?? '');
   const loading = !settings.data || latest.data === undefined || (id != null && existing.data === undefined);
   return (
-    <ScreenContainer>
+    <ScreenContainer ripple>
       <StackHeader title={id ? 'Edit weigh-in' : 'Log weight'} />
       {loading ? (
         <LoadingState />
@@ -74,7 +83,12 @@ function LogWeightForm({ unit, initial, existing }: { unit: WeightUnit; initial:
   const save = () => {
     setTouched(true);
     if (error || kg == null) return;
-    const done = { onSuccess: () => goBackOr('/') };
+    const done = {
+      onSuccess: () => {
+        showToast({ type: 'success', text1: 'Weight saved' });
+        goBackOr('/');
+      },
+    };
     if (existing) {
       const measuredAt = existing.localDate === date ? existing.measuredAt : eatenAtFor(date);
       update.mutate({ id: existing.id, weightKg: kg, measuredAt, note: existing.note }, done);
@@ -103,7 +117,7 @@ function LogWeightForm({ unit, initial, existing }: { unit: WeightUnit; initial:
           <AppText variant="caption">Your suggested targets will update to match your new weight.</AppText>
         ) : null}
       </View>
-      {failed ? <ErrorState title="Couldn't save your weight" message="Nothing was saved. Try again." /> : null}
+      {failed ? <ErrorToast title="Couldn't save your weight" message="Nothing was saved. Try again." /> : null}
       <Button label={existing ? 'Save changes' : 'Save'} onPress={save} loading={log.isPending || update.isPending} fullWidth />
       {existing ? (
         <>
@@ -123,7 +137,12 @@ function LogWeightForm({ unit, initial, existing }: { unit: WeightUnit; initial:
             onCancel={() => setConfirming(false)}
             onConfirm={() => {
               setConfirming(false);
-              remove.mutate(existing.id, { onSuccess: () => goBackOr('/progress?tab=weight') });
+              remove.mutate(existing.id, {
+                onSuccess: () => {
+                  showToast({ type: 'success', text1: 'Weigh-in deleted' });
+                  goBackOr('/progress?tab=weight');
+                },
+              });
             }}
           />
         </>

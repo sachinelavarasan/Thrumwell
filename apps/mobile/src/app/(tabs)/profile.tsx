@@ -22,7 +22,6 @@ import {
 } from '@/components/ui';
 import { useDatabase } from '@/database/context';
 import { useOptionalProfiles } from '@/database/profiles-context';
-import { useGatewayUrl } from '@/features/analyze/queries';
 import { dateLabel, todayLocal } from '@/features/food/format';
 import { useCustomFoods, useTemplates } from '@/features/food/queries';
 import { Journey, weightToGo } from '@/features/profile/journey';
@@ -138,7 +137,6 @@ function DailyGoals() {
 function Preferences() {
   const settings = useSettings().data;
   const reminders = useReminders().data;
-  const gateway = useGatewayUrl();
   const profilesCtx = useOptionalProfiles();
   const count = profilesCtx?.profiles.length ?? 0;
   const on = reminders ? Object.values(reminders).filter((r) => r.enabled).length : 0;
@@ -163,14 +161,6 @@ function Preferences() {
         iconColor="accent"
         value={!settings ? '—' : settings.healthConnectEnabled ? 'On' : 'Off'}
         onPress={() => router.push('/settings/health')}
-      />
-      <ListRow
-        flush
-        title="Photo analysis"
-        icon="camera-outline"
-        iconColor="accent"
-        value={gateway === undefined ? '—' : gateway === null ? 'Not set up' : settings?.aiGatewayUrl ? 'Custom gateway' : 'On'}
-        onPress={() => router.push('/settings/ai')}
       />
       <ListRow
         flush

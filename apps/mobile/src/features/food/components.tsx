@@ -104,7 +104,7 @@ export interface LogAction {
 export function LogTiles({ actions }: { actions: LogAction[] }) {
   const { colors } = useTheme();
   return (
-    <BentoGrid columns={actions.length > 3 ? 4 : 3}>
+    <BentoGrid columns={actions.length > 4 ? 5 : actions.length > 3 ? 4 : 3}>
       {actions.map((a, i) => (
         <PressableScale
           key={a.label}

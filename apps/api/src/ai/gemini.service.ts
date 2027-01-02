@@ -16,6 +16,18 @@ const STRICT_RETRY =
 /** Below this, an item is flagged as uncertain even if the model didn't say so. */
 const LOW_ITEM_CONFIDENCE = 0.5;
 
+/** Google is overloaded or had a hiccup: usually gone a moment later. 429 (quota) isn't, so it's not here. */
+const BUSY_STATUS = new Set([500, 502, 503, 504]);
+/** Waits before the second and third try. */
+const BUSY_WAITS_MS = [1_000, 2_500];
+/** Past this, don't start another try: the app gives up on the whole request after 60 s. */
+const BUSY_LIMIT_MS = 12_000;
+
+const statusOf = (err: unknown): number | undefined => {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' ? status : undefined;
+};
+
 /**
  * Thin, stateless wrapper around Gemini. Never logs prompts, hints, images or
  * model output (they can describe a person's meals); only token counts and
@@ -79,19 +91,30 @@ export class GeminiService {
     if (!this.ai) {
       throw new ServiceUnavailableException({ code: 'AI_UNAVAILABLE', message: 'AI analysis is not configured on this server.' });
     }
-    try {
-      const res = await this.ai.models.generateContent({
-        model: this.model,
-        contents,
-        config: { systemInstruction, responseMimeType: 'application/json', responseSchema, temperature: 0.2 },
-      });
-      const u = res.usageMetadata;
-      if (u) this.logger.log(`Gemini tokens: prompt ${u.promptTokenCount ?? '?'}, output ${u.candidatesTokenCount ?? '?'}`);
-      return res.text ?? '';
-    } catch (err) {
-      // Quota, timeout, network or 5xx from Google: the user can retry later.
-      this.logger.warn(`Gemini call failed: ${err instanceof Error ? err.name : 'unknown error'}`);
-      throw new ServiceUnavailableException({ code: 'AI_UNAVAILABLE', message: 'The AI service is unavailable right now. Try again shortly.' });
+    const startedAt = Date.now();
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const res = await this.ai.models.generateContent({
+          model: this.model,
+          contents,
+          config: { systemInstruction, responseMimeType: 'application/json', responseSchema, temperature: 0.2 },
+        });
+        const u = res.usageMetadata;
+        if (u) this.logger.log(`Gemini tokens: prompt ${u.promptTokenCount ?? '?'}, output ${u.candidatesTokenCount ?? '?'}`);
+        return res.text ?? '';
+      } catch (err) {
+        const status = statusOf(err);
+        const wait = BUSY_WAITS_MS[attempt];
+        const retry = status !== undefined && BUSY_STATUS.has(status) && wait !== undefined && Date.now() - startedAt < BUSY_LIMIT_MS;
+        // The status says which it was: 503 overloaded, 429 quota, 400/403 key, 404 model; none means timeout or network.
+        this.logger.warn(
+          `Gemini call failed: ${err instanceof Error ? err.name : 'unknown error'}, status ${status ?? 'none'}${retry ? ', trying again' : ''}`,
+        );
+        if (!retry) {
+          throw new ServiceUnavailableException({ code: 'AI_UNAVAILABLE', message: 'The AI service is unavailable right now. Try again shortly.' });
+        }
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
     }
   }
 }

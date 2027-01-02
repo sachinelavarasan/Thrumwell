@@ -60,15 +60,19 @@ const parse = (d: string) => {
 };
 
 /** "7–13 Dec 2026" or "28 Dec 2026 – 3 Jan 2027". */
-export function weekLabel(start: string): string {
-  const a = parse(start);
-  const b = parse(shiftDate(start, 6));
+export const weekLabel = (start: string) => periodLabel(start, shiftDate(start, 6));
+
+/** The same for any two dates; one day reads "7 Dec 2026". */
+export function periodLabel(from: string, to: string): string {
+  const a = parse(from);
+  const b = parse(to);
   const day = (d: Date) => d.getDate();
   const mon = (d: Date) => d.toLocaleDateString('en-GB', { month: 'short' });
   if (a.getFullYear() !== b.getFullYear()) {
     return `${day(a)} ${mon(a)} ${a.getFullYear()} – ${day(b)} ${mon(b)} ${b.getFullYear()}`;
   }
   if (a.getMonth() !== b.getMonth()) return `${day(a)} ${mon(a)} – ${day(b)} ${mon(b)} ${b.getFullYear()}`;
+  if (from === to) return `${day(a)} ${mon(a)} ${a.getFullYear()}`;
   return `${day(a)}–${day(b)} ${mon(b)} ${b.getFullYear()}`;
 }
 

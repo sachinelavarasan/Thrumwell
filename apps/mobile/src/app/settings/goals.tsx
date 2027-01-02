@@ -7,7 +7,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { StyleSheet } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ErrorState, LoadingState, Surface } from '@/components/ui';
+import { AppText, Button, ErrorToast, LoadingState, Surface, showToast } from '@/components/ui';
 import { GoalFields } from '@/features/goals/goal-fields';
 import { targetsSourceFor, targetsToInput } from '@/features/goals/targets';
 import { TargetsEditor } from '@/features/goals/targets-editor';
@@ -82,7 +82,12 @@ function EditGoalForm({
           bmrKcal: plan.bmrKcal,
           tdeeKcal: plan.tdeeKcal,
         },
-        { onSuccess: () => goBackOr('/profile') },
+        {
+          onSuccess: () => {
+            showToast({ type: 'success', text1: 'Goal saved' });
+            goBackOr('/profile');
+          },
+        },
       ),
     )(),
   );
@@ -106,7 +111,7 @@ function EditGoalForm({
           onUseSuggested={() => reset(targetsToInput(plan))}
         />
       </Surface>
-      {save.isError ? <ErrorState title="Couldn't save" message="Your goal was not changed." /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save" message="Your goal was not changed." /> : null}
       <Button label="Save" onPress={submit} loading={save.isPending} fullWidth />
     </>
   );

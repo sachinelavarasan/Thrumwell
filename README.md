@@ -30,8 +30,8 @@ npm run dev                      # turbo: api (nest --watch) + packages --watch
 cd apps/mobile && npx expo start # dev client (camera + secure-store need one)
 ```
 
-`apps/mobile/.env` sets `EXPO_PUBLIC_API_URL` — point it at your machine's LAN IP
-(`http://192.168.x.x:3000`) to run the app on a physical device.
+`apps/mobile/.env` sets `EXPO_PUBLIC_AI_GATEWAY_URL`, the AI gateway for development (default: the live one).
+Use `http://localhost:3000` with `adb reverse tcp:3000 tcp:3000`, or your machine's LAN IP.
 
 ## Quality gate
 

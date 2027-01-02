@@ -28,3 +28,4 @@ export * from './macro-progress';
 export * from './search-input';
 export * from './stepper';
 export * from './toggle-row';
+export * from './toast';

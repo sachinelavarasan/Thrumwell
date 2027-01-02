@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, EmptyState, ErrorState, IconButton, LoadingState, SegmentedControl } from '@/components/ui';
+import { AppText, Button, EmptyState, ErrorToast, IconButton, LoadingState, SegmentedControl } from '@/components/ui';
+import { loggedToast } from '@/features/food/logged-toast';
 import { NutritionSummary, VerificationBadge } from '@/features/food/components';
 import {
   dateLabel, diaryOn,
@@ -70,7 +71,12 @@ function FoodDetail({ food, initialMeal, date }: { food: FoodRecord; initialMeal
     if (portion.quantity == null) return;
     log.mutate(
       { food, quantity: portion.quantity, unit: portion.unit, mealType: meal, localDate: date },
-      { onSuccess: () => router.dismissTo(diaryOn(date)) },
+      {
+        onSuccess: () => {
+          loggedToast(meal, date);
+          router.dismissTo(diaryOn(date));
+        },
+      },
     );
   };
 
@@ -114,7 +120,7 @@ function FoodDetail({ food, initialMeal, date }: { food: FoodRecord; initialMeal
         <AppText variant="label">Meal · {dateLabel(date)}</AppText>
         <SegmentedControl value={meal} options={MEAL_OPTIONS} onChange={setMeal} accessibilityLabel="Meal" />
       </View>
-      {log.isError ? <ErrorState title="Couldn't add this food" message="Nothing was saved. Try again." /> : null}
+      {log.isError ? <ErrorToast title="Couldn't add this food" message="Nothing was saved. Try again." /> : null}
       <Button
         label={`Add to ${MEAL_LABELS[meal].toLowerCase()}`}
         onPress={add}

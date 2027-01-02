@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ErrorState, LoadingState } from '@/components/ui';
+import { AppText, Button, ErrorToast, LoadingState, showToast } from '@/components/ui';
 import { BodyFields } from '@/features/profile/body-fields';
 import { useCurrentWeightKg, useGoal, useProfile, useSaveProfile } from '@/features/profile/queries';
 import { bodySchema, type BodyFormInput, type BodyFormOutput } from '@/features/profile/schemas';
@@ -49,7 +49,12 @@ function EditProfileForm({
           activityLevel: v.activityLevel,
         },
       },
-      { onSuccess: () => goBackOr('/profile') },
+      {
+        onSuccess: () => {
+          showToast({ type: 'success', text1: 'Profile saved' });
+          goBackOr('/profile');
+        },
+      },
     );
   });
 
@@ -61,7 +66,7 @@ function EditProfileForm({
           ? 'Your targets are suggested, so they will be recalculated from these details.'
           : 'Your targets are custom and will not change. Use "Use suggested targets" in Goal & targets to recalculate.'}
       </AppText>
-      {save.isError ? <ErrorState title="Couldn't save" message="Your profile was not changed." /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save" message="Your profile was not changed." /> : null}
       <Button label="Save" onPress={submit} loading={save.isPending} fullWidth />
     </>
   );

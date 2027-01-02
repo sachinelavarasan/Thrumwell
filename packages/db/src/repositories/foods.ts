@@ -74,6 +74,11 @@ export function createFoodRepository(db: Db) {
         .all();
     },
 
+    /** Every food that can be logged, for matching what was said. */
+    all(): FoodRecord[] {
+      return db.select().from(foodItems).where(eq(foodItems.archived, false)).orderBy(sql`rowid`).all();
+    },
+
     get(id: string): FoodRecord | null {
       return db.select().from(foodItems).where(eq(foodItems.id, id)).get() ?? null;
     },

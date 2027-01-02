@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, Icon, IconButton, InputField, Surface } from '@/components/ui';
+import { AppText, Button, ConfirmationDialog, Icon, IconButton, InputField, Surface, showToast } from '@/components/ui';
 import { PIN_RE, type AppProfile } from '@/database/profiles';
 import { useProfiles } from '@/database/profiles-context';
 import { useOnboarded } from '@/features/profile/queries';
@@ -167,12 +167,10 @@ function PinCard({ profile }: { profile: AppProfile }) {
   const [pin, setPinValue] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const digits = (t: string) => t.replace(/\D/g, '').slice(0, 8);
 
   const save = async () => {
-    setNotice(null);
     if (!PIN_RE.test(pin)) return setError('Use 4 to 8 digits.');
     if (pin !== confirm) return setError('The two PINs don’t match.');
     setBusy(true);
@@ -181,18 +179,17 @@ function PinCard({ profile }: { profile: AppProfile }) {
     setPinValue('');
     setConfirm('');
     setError(null);
-    setNotice('PIN set. This profile now asks for it when opened.');
+    showToast({ type: 'success', text1: 'PIN set', text2: 'This profile now asks for it when opened.' });
   };
 
   const remove = async () => {
-    setNotice(null);
     setBusy(true);
     const ok = await removePin(pin);
     setBusy(false);
     setPinValue('');
     if (!ok) return setError('Wrong PIN.');
     setError(null);
-    setNotice('PIN removed.');
+    showToast({ type: 'success', text1: 'PIN removed' });
   };
 
   return (
@@ -265,11 +262,6 @@ function PinCard({ profile }: { profile: AppProfile }) {
           />
         </>
       )}
-      {notice ? (
-        <AppText variant="bodySecondary" color="positive" accessibilityLiveRegion="polite">
-          {notice}
-        </AppText>
-      ) : null}
     </Surface>
   );
 }

@@ -8,7 +8,7 @@ export default function NewWorkoutScreen() {
   const { date } = useLocalSearchParams<{ date?: string }>();
   const go = (kind: 'strength' | 'cardio') => router.replace({ pathname: `/workout/${kind}`, params: date ? { date } : {} });
   return (
-    <ScreenContainer>
+    <ScreenContainer ripple>
       <StackHeader title="Log workout" />
       <Surface padded={false}>
         <ListRow

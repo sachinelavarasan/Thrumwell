@@ -4,7 +4,16 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, ErrorState, InputField, LoadingState } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  ConfirmationDialog,
+  ErrorState,
+  ErrorToast,
+  InputField,
+  LoadingState,
+  showToast,
+} from '@/components/ui';
 import { DateSelector } from '@/features/calendar/date-selector';
 import { eatenAtFor, todayLocal } from '@/features/food/format';
 import { MEASUREMENT_LABELS } from '@/features/progress/format';
@@ -21,7 +30,7 @@ export default function LogMeasurementsScreen() {
   const existing = useMeasurement(id ?? '');
   const loading = !settings.data || (id != null && existing.data === undefined);
   return (
-    <ScreenContainer>
+    <ScreenContainer ripple>
       <StackHeader title={id ? 'Edit measurements' : 'Log measurements'} />
       {loading ? (
         <LoadingState />
@@ -71,7 +80,12 @@ function MeasurementForm({ unit, existing }: { unit: HeightUnit; existing: BodyM
     setSubmitted(true);
     if (empty || Object.keys(errors).length) return;
     const measuredAt = existing && existing.localDate === date ? existing.measuredAt : eatenAtFor(date);
-    save.mutate({ id: existing?.id, input: { ...values, measuredAt, note } }, { onSuccess: () => goBackOr('/progress?tab=measurements') });
+    save.mutate({ id: existing?.id, input: { ...values, measuredAt, note } }, {
+      onSuccess: () => {
+        showToast({ type: 'success', text1: 'Measurements saved' });
+        goBackOr('/progress?tab=measurements');
+      },
+    });
   };
 
   return (
@@ -97,7 +111,7 @@ function MeasurementForm({ unit, existing }: { unit: HeightUnit; existing: BodyM
           Enter at least one measurement.
         </AppText>
       ) : null}
-      {save.isError ? <ErrorState title="Couldn't save" message="Nothing was saved. Try again." /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save" message="Nothing was saved. Try again." /> : null}
       <Button label={existing ? 'Save changes' : 'Save'} onPress={submit} loading={save.isPending} fullWidth />
       {existing ? (
         <>
@@ -111,7 +125,12 @@ function MeasurementForm({ unit, existing }: { unit: HeightUnit; existing: BodyM
             onCancel={() => setConfirming(false)}
             onConfirm={() => {
               setConfirming(false);
-              remove.mutate(existing.id, { onSuccess: () => goBackOr('/progress?tab=measurements') });
+              remove.mutate(existing.id, {
+                onSuccess: () => {
+                  showToast({ type: 'success', text1: 'Measurements deleted' });
+                  goBackOr('/progress?tab=measurements');
+                },
+              });
             }}
           />
         </>

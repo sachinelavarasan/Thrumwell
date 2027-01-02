@@ -25,6 +25,7 @@ import {
 import { useSaveCardio } from '@/features/workouts/queries';
 import { healthBetween } from '@/services/health/health-connect';
 import { countsInBackground } from '@/services/step-counter';
+import { goBackOr } from '@/lib/navigation';
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, Space } from '@/theme/tokens';
 
@@ -78,7 +79,7 @@ export default function TrackScreen() {
   }, [params.start]);
 
   return (
-    <ScreenContainer>
+    <ScreenContainer ripple>
       <StackHeader
         title={live.session ? `${KIND_LABEL[live.session.kind]} in progress` : saved ? 'Saved' : 'Track a walk or run'}
       />
@@ -425,7 +426,7 @@ function SavedSummary({ saved }: { saved: Saved }) {
         onPress={() => router.replace({ pathname: '/workout/[workoutId]', params: { workoutId: saved.workoutId } })}
         fullWidth
       />
-      <Button label="Done" onPress={() => router.back()} fullWidth />
+      <Button label="Done" onPress={() => goBackOr('/')} fullWidth />
     </Surface>
   );
 }

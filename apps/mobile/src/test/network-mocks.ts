@@ -17,9 +17,8 @@ export const connectivityMock = {
 };
 
 export const tokenMock = {
-  getGatewayToken: async () => mockNet.token,
-  setGatewayToken: async (t: string | null) => {
-    mockNet.token = t?.trim() || null;
+  clearGatewayToken: async () => {
+    mockNet.token = null;
   },
 };
 

@@ -5,7 +5,19 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, ErrorState, Icon, IconButton, InputField, LoadingState, Surface } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  ConfirmationDialog,
+  ErrorState,
+  ErrorToast,
+  Icon,
+  IconButton,
+  InputField,
+  LoadingState,
+  Surface,
+  showToast,
+} from '@/components/ui';
 import { DateSelector } from '@/features/calendar/date-selector';
 import { useRepositories } from '@/database/context';
 import { eatenAtFor, parsePositive, todayLocal } from '@/features/food/format';
@@ -280,6 +292,7 @@ function StrengthForm({
           finished.current = false;
         },
         onSuccess: (id) => {
+          showToast({ type: 'success', text1: existing ? 'Workout updated' : 'Workout saved' });
           if (live) endLive();
           if (existing) goBackOr({ pathname: '/workout/[workoutId]', params: { workoutId: id } });
           else router.replace({ pathname: '/workout/[workoutId]', params: { workoutId: id, saved: '1' } });
@@ -429,7 +442,7 @@ function StrengthForm({
           {formError}
         </AppText>
       ) : null}
-      {save.isError ? <ErrorState title="Couldn't save the workout" message="Nothing was saved. Try again." /> : null}
+      {save.isError ? <ErrorToast title="Couldn't save the workout" message="Nothing was saved. Try again." /> : null}
       <Button label={existing ? 'Save changes' : live ? 'Finish workout' : 'Save workout'} onPress={submit} loading={save.isPending} fullWidth />
       {live ? <Button label="Discard workout" variant="danger" onPress={() => setAsking('discard')} fullWidth /> : null}
       <ConfirmationDialog
