@@ -127,6 +127,15 @@ export default function WorkoutDetailScreen() {
           </AppText>
 
           {!editable ? null : <Button label="Edit" icon="pencil-outline" variant="secondary" onPress={edit} fullWidth />}
+          {w.type === 'strength' && w.blocks.some((b) => b.sets.length > 0) ? (
+            <Button
+              label="Save as routine"
+              icon="clipboard-list-outline"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/workout/routine', params: { workoutId: w.id } })}
+              fullWidth
+            />
+          ) : null}
           <Button
             label="Delete workout"
             icon="trash-can-outline"

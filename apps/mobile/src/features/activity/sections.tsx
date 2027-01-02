@@ -38,6 +38,7 @@ import {
 } from "@/features/today/queries";
 import { TrackCard } from "@/features/tracking/track-card";
 import { WorkoutList } from "@/features/workouts/components";
+import { LiveWorkoutCard } from "@/features/workouts/live-card";
 import {
   formatDuration,
   monthLabel,
@@ -182,7 +183,15 @@ export function TodaySection() {
           ) : lastIsToday ? null : (
             <AppText variant="bodySecondary">No workouts yet today.</AppText>
           )}
+          <LiveWorkoutCard />
           <LogButtons date={today} />
+          <Button
+            label="Routines"
+            icon="clipboard-list-outline"
+            variant="secondary"
+            onPress={() => router.push("/workout/routines")}
+            fullWidth
+          />
           <Estimates />
         </View>
       </Reveal>

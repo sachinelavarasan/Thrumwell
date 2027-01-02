@@ -34,7 +34,8 @@ import {
 } from '@/components/ui';
 import { shiftDate } from '@/features/food/format';
 import { useLoggingStreak } from '@/features/food/queries';
-import { calorieTargetFor } from '@/features/goals/day-targets';
+import { targetNotes, useDayGoals } from '@/features/goals/day-targets';
+import { useTargetHistory } from '@/features/profile/queries';
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, Space } from '@/theme/tokens';
 
@@ -122,20 +123,20 @@ export function OverviewSection({
   const recent = useReportDays(shiftDate(today, -INSIGHT_DAYS), shiftDate(today, -1));
   const streak = useLoggingStreak(today);
   const workouts = useWorkoutMilestones();
+  const goals = useDayGoals();
+  const history = useTargetHistory().data;
 
   if (isError || week.isError || lastWeek.isError) return <ErrorState {...FAILED} />;
-  if (!points || !entries || !week.data || !lastWeek.data) return <LoadingState />;
+  if (!points || !entries || !week.data || !lastWeek.data || goals === undefined || !history) return <LoadingState />;
 
   const unit = settings.weightUnit;
-  const targets = targetsOf(goal);
-  const targetFor = calorieTargetFor(goal, settings);
+  const targetsFor = (localDate: string) => targetsOf(goals?.(localDate)?.goal);
   const s = summarizePeriod({
     from: weekStart,
     to: weekEnd,
     today,
     days: week.data,
-    targets,
-    calorieTargetFor: targetFor,
+    targetsFor,
     weighIns: entries,
   });
   const vsLastWeek = compareWeeks(
@@ -145,18 +146,25 @@ export function OverviewSection({
       to: shiftDate(weekStart, -1),
       today,
       days: lastWeek.data,
-      targets,
-      calorieTargetFor: targetFor,
+      targetsFor,
     }),
   );
-  const dayTarget = (localDate: string) => targetFor?.(localDate) ?? targets?.calories ?? 0;
+  const dayTarget = (localDate: string) => targetsFor(localDate)?.calories ?? 0;
   const vsTarget = averageVsTarget(week.data, today, dayTarget);
   const weekNotes = [
-    targets ? 'Dark lines mark each day’s target.' : '',
+    goal ? 'Dark lines mark each day’s target.' : '',
     vsTarget?.text ? 'The comparison leaves out today.' : '',
     vsLastWeek ? `Average intake: ${vsLastWeek}.` : '',
+    ...targetNotes(history, s, shortDate),
   ].filter(Boolean);
-  const insight = findInsight(recent.data ?? [], targets);
+  const last28 = summarizePeriod({
+    from: shiftDate(today, -INSIGHT_DAYS),
+    to: shiftDate(today, -1),
+    today,
+    days: recent.data ?? [],
+    targetsFor,
+  });
+  const insight = findInsight(recent.data ?? [], last28.averageTargets);
   const done = workouts.data?.workouts ?? 0;
   const milestones: Milestone[] = [
     ...(streak.data && streak.data.days >= 2
@@ -188,7 +196,7 @@ export function OverviewSection({
                 color: 'calories',
               },
               { label: 'Days logged', value: `${s.daysLogged}/${s.daysElapsed}`, icon: 'calendar-check', color: 'accent' },
-              { label: 'On target', value: String(s.daysOnTarget), icon: 'target', color: 'positive' },
+              { label: 'On target', value: s.daysLogged > 0 && s.daysWithTarget === 0 ? '—' : String(s.daysOnTarget), icon: 'target', color: 'positive' },
             ]}
           />
           <Surface style={styles.block}>
@@ -206,7 +214,7 @@ export function OverviewSection({
       {insight ? (
         <Reveal index={2}>
           <SectionHeader title="A pattern in your log" />
-          <InsightCard insight={insight} proteinTargetG={targets?.proteinG ?? null} />
+          <InsightCard insight={insight} proteinTargetG={last28.averageTargets ? (goal?.proteinTargetG ?? null) : null} />
         </Reveal>
       ) : null}
 

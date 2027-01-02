@@ -88,6 +88,7 @@ export type AiItemResponse = z.output<typeof aiItemResponseSchema>;
 export const AI_ERROR_CODES = [
   'VALIDATION_FAILED',
   'UNAUTHORIZED',
+  'APP_NOT_VERIFIED',
   'TOO_MANY_REQUESTS',
   'ANALYSIS_FAILED',
   'AI_UNAVAILABLE',

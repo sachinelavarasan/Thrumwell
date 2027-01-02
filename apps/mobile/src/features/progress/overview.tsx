@@ -170,7 +170,8 @@ export function WeekTargetChart({
 
 /**
  * "15 kcal a day under target" over finished, logged days. Today is left out:
- * a half-eaten day would always look under. Null when no such day exists.
+ * a half-eaten day would always look under, and so are days without a known
+ * target when others have one. Null when no finished day exists.
  */
 export function averageVsTarget(
   days: readonly DayData[],
@@ -179,12 +180,14 @@ export function averageVsTarget(
 ): { average: number; days: number; text: string } | null {
   const done = days.filter((d) => d.localDate < today && d.calories > 0);
   if (done.length === 0) return null;
-  const mean = (f: (d: DayData) => number) => Math.round(done.reduce((n, d) => n + f(d), 0) / done.length);
+  const known = done.filter((d) => targetFor(d.localDate) > 0);
+  const rated = known.length > 0 ? known : done;
+  const mean = (f: (d: DayData) => number) => Math.round(rated.reduce((n, d) => n + f(d), 0) / rated.length);
   const average = mean((d) => d.calories);
   const target = mean((d) => targetFor(d.localDate));
   const delta = average - target;
   const text = target <= 0 ? '' : delta === 0 ? 'Right on target' : `${fmt(Math.abs(delta))} kcal ${delta < 0 ? 'under' : 'over'} target on average`;
-  return { average, days: done.length, text };
+  return { average, days: rated.length, text };
 }
 
 // ───────────────────────────── measurements ─────────────────────────────

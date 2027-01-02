@@ -16,6 +16,7 @@ import {
   Surface,
   type IconName,
 } from '@/components/ui';
+import { UNKNOWN_TARGET } from '@/features/goals/day-targets';
 import { useFoodUnit } from '@/features/settings/use-settings';
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, Space, type ColorToken } from '@/theme/tokens';
@@ -36,11 +37,14 @@ export function DayTotals({
   meals,
   goal,
   dayKind = null,
+  unknownTarget = false,
 }: {
   totals: Macros;
   meals: readonly MealSummary[];
   goal: Goal | null | undefined;
   dayKind?: DayKind | null;
+  /** The day is from before targets were recorded. */
+  unknownTarget?: boolean;
 }) {
   const { colors } = useTheme();
   const eaten = Math.round(totals.calories);
@@ -68,6 +72,8 @@ export function DayTotals({
             {over ? `${fmt(eaten - target)} kcal over` : `${fmt(target - eaten)} kcal left`}
             {dayKind ? ` · ${dayKind === 'workout' ? 'workout' : 'rest'} day target` : ''}
           </AppText>
+        ) : unknownTarget ? (
+          <AppText variant="bodySecondary">{UNKNOWN_TARGET}</AppText>
         ) : null}
       </View>
       <View

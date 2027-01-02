@@ -101,15 +101,19 @@ function useInvalidateWorkouts() {
 }
 
 export function useSaveStrength() {
-  const { workouts } = useRepositories();
+  const { workouts, routines } = useRepositories();
   const invalidate = useInvalidateWorkouts();
   return useMutation({
-    mutationFn: async ({ id, input }: { id?: string; input: StrengthWorkoutInput }) => {
+    mutationFn: async ({ id, input, live }: { id?: string; input: StrengthWorkoutInput; live?: { routineId: string | null } }) => {
       if (id) {
         workouts.updateStrength(id, input);
         return id;
       }
-      return workouts.createStrength(input);
+      const created = workouts.createStrength(input);
+      // Right after the save, so closing the app can't bring a saved workout back as unfinished.
+      if (live) routines.clearLive();
+      if (live?.routineId) routines.markUsed(live.routineId, input.startedAt);
+      return created;
     },
     onSuccess: invalidate,
   });

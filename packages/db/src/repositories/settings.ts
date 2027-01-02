@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { FoodWeightUnit } from '@thrumwell/nutrition-core';
 import type { Db } from '../client.js';
 import { appSettings } from '../schema.js';
+import { recordTargets, TARGET_SETTINGS } from './targets.js';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type WeightUnit = 'kg' | 'lb';
@@ -37,6 +38,8 @@ export interface AppSettings {
   trainingDays: readonly number[];
   /** Epoch ms of the last backup saved from this phone (0 = never). Not carried by backups. */
   lastBackupAt: number;
+  /** The tip about on-time rest alerts was answered. About this phone, so not carried by backups. */
+  alarmTipSeen: boolean;
 }
 
 export const STEPS_GOAL_MIN = 1000;
@@ -67,6 +70,7 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   matchWorkoutDays: false,
   trainingDays: [],
   lastBackupAt: 0,
+  alarmTipSeen: false,
 };
 
 const oneOf =
@@ -97,6 +101,7 @@ const VALIDATORS: { [K in SettingKey]: (v: unknown) => v is AppSettings[K] } = {
   trainingDays: (v): v is readonly number[] =>
     Array.isArray(v) && v.every((d, i) => Number.isInteger(d) && d >= 0 && d <= 6 && (i === 0 || d > v[i - 1])),
   lastBackupAt: (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0,
+  alarmTipSeen: (v): v is boolean => typeof v === 'boolean',
 };
 
 function parse<K extends SettingKey>(key: K, raw: string | undefined): AppSettings[K] {
@@ -137,13 +142,16 @@ export function createSettingsRepository(db: Db) {
       }
       const json = JSON.stringify(value);
       const now = Date.now();
-      db.insert(appSettings)
-        .values({ key, value: json, updatedAt: now })
-        .onConflictDoUpdate({
-          target: appSettings.key,
-          set: { value: json, updatedAt: now },
-        })
-        .run();
+      db.transaction((tx) => {
+        tx.insert(appSettings)
+          .values({ key, value: json, updatedAt: now })
+          .onConflictDoUpdate({
+            target: appSettings.key,
+            set: { value: json, updatedAt: now },
+          })
+          .run();
+        if (TARGET_SETTINGS.some((k) => k === key)) recordTargets(tx, now);
+      });
     },
   };
 }

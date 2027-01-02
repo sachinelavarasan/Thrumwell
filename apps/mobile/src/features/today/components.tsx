@@ -19,6 +19,7 @@ import {
   Tag,
   type IconName,
 } from '@/components/ui';
+import { UNKNOWN_TARGET } from '@/features/goals/day-targets';
 import { MealBadge } from '@/features/food/components';
 import { MealPicture } from '@/features/food/diary';
 import { dateLabel, formatKcal, MEAL_LABELS } from '@/features/food/format';
@@ -92,10 +93,19 @@ const RING = 208;
 const RING_TEXT = 1.2;
 
 /** The day's headline, set straight on the page: what is left, and what makes it up. */
-export function CalorieHero({ balance, dayKind = null }: { balance: CalorieBalance; dayKind?: DayKind | null }) {
+export function CalorieHero({
+  balance,
+  dayKind = null,
+  unknownTarget = false,
+}: {
+  balance: CalorieBalance;
+  dayKind?: DayKind | null;
+  /** The day is from before targets were recorded. */
+  unknownTarget?: boolean;
+}) {
   const { colors } = useTheme();
-  const over = balance.remaining < 0;
   const hasTarget = balance.target > 0;
+  const over = hasTarget && balance.remaining < 0;
   const pct = hasTarget ? Math.round((balance.eaten / balance.target) * 100) : 0;
   const tone = over ? 'warning' : 'text';
 
@@ -109,7 +119,7 @@ export function CalorieHero({ balance, dayKind = null }: { balance: CalorieBalan
           color={over ? 'warning' : 'accent'}
           size={RING}
           stroke={16}
-          accessibilityLabel={hasTarget ? `${pct} percent of your target eaten` : 'No calorie target set'}
+          accessibilityLabel={hasTarget ? `${pct} percent of your target eaten` : unknownTarget ? UNKNOWN_TARGET : 'No calorie target set'}
           center={
             <View
               style={styles.center}
@@ -153,11 +163,16 @@ export function CalorieHero({ balance, dayKind = null }: { balance: CalorieBalan
         {balance.tdeeKcal ? (
           <BalanceStat icon="lightning-bolt-outline" label="TDEE" value={fmt(balance.tdeeKcal)} hint="estimate" color="accent" />
         ) : (
-          <BalanceStat icon="target" label="Target" value={fmt(balance.target)} color="accent" />
+          <BalanceStat icon="target" label="Target" value={unknownTarget ? '—' : fmt(balance.target)} color="accent" />
         )}
       </View>
 
-      {balance.burned > 0 ? (
+      {unknownTarget ? (
+        <AppText variant="caption" align="center">
+          {UNKNOWN_TARGET}
+        </AppText>
+      ) : null}
+      {balance.burned > 0 && hasTarget ? (
         <AppText variant="caption" color="textTertiary" align="center">
           Your target already includes your activity level, so exercise isn&apos;t added back to it.
         </AppText>

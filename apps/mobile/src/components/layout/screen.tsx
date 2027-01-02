@@ -20,6 +20,7 @@ export function ScreenContainer({
   edges = ['top'],
   scrollEnabled = true,
   page,
+  footer,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -28,6 +29,8 @@ export function ScreenContainer({
   edges?: Edge[];
   /** The section on screen, for a screen that switches between several: a new one starts at the top. */
   page?: string;
+  /** Stays on the bottom edge while the page scrolls. Pads itself clear of the system bar. */
+  footer?: ReactNode;
 }) {
   const { colors } = useTheme();
   // Tapping the current tab again returns to the top.
@@ -55,6 +58,7 @@ export function ScreenContainer({
       ) : (
         body
       )}
+      {footer}
     </SafeAreaView>
   );
 }

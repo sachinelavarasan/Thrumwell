@@ -5,6 +5,7 @@ import {
   migrations,
   schema,
   seedDatabase,
+  startTargetHistory,
   setIdGenerator,
   type Db,
 } from '@thrumwell/db';
@@ -33,6 +34,8 @@ export function openDatabase(dbName = getActiveDatabaseName()): DatabaseHandle {
   const { version } = migrate(db, migrations);
   // Versioned: a no-op unless the bundled food list changed.
   seedDatabase(db);
+  // A no-op once there is one.
+  startTargetHistory(db);
   return {
     db,
     schemaVersion: version,

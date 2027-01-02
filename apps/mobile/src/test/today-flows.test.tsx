@@ -100,7 +100,7 @@ describe('Today dashboard', () => {
     expect(screen.getByText('kcal over')).toBeTruthy();
   });
 
-  it('quick actions are all enabled; Search opens food search', async () => {
+  it('quick actions are all enabled; Quick add opens add food', async () => {
     const { Wrapper } = createWrapper(onboardedDb());
     renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
 
@@ -110,7 +110,7 @@ describe('Today dashboard', () => {
     for (const name of ['Barcode', 'Weigh in']) {
       expect(screen.getByRole('button', { name }).props.accessibilityState).toMatchObject({ disabled: false });
     }
-    fireEvent.press(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Quick add' }));
     expect(await screen.findByLabelText('Search foods')).toBeTruthy();
   });
 

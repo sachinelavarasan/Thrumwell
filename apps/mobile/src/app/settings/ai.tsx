@@ -6,9 +6,8 @@ import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import { AppText, Button, InputField, LoadingState, Surface } from '@/components/ui';
 import { useSettings, useUpdateSetting } from '@/features/settings/use-settings';
 import { goBackOr } from '@/lib/navigation';
-import { resolveGatewayUrl } from '@/services/ai/gateway';
+import { checkGateway, isAiError, resolveGatewayUrl } from '@/services/ai/gateway';
 import { getGatewayToken, setGatewayToken } from '@/services/ai/token';
-import { isNetworkError, requestJson } from '@/services/network/http';
 import { Space } from '@/theme/tokens';
 
 /**
@@ -49,15 +48,17 @@ function AiSettingsForm({ initialUrl, initialToken }: { initialUrl: string; init
     setTesting(true);
     setStatus(null);
     try {
-      await requestJson(`${effective}/health`, { timeoutMs: 10_000, retries: 0 });
-      setStatus({ ok: true, text: 'Connected. The AI gateway is reachable.' });
+      await checkGateway(effective, token);
+      setStatus({ ok: true, text: 'Connected. Photo analysis is ready to use.' });
     } catch (e) {
       setStatus({
         ok: false,
         text:
-          isNetworkError(e) && e.kind === 'offline'
+          isAiError(e) && e.kind === 'offline'
             ? 'You’re offline. Connect to the internet to test.'
-            : 'Couldn’t reach the gateway at that address.',
+            : isAiError(e) && e.kind === 'unauthorized'
+              ? 'The gateway is there, but it didn’t accept the access token.'
+              : 'Couldn’t reach the gateway at that address.',
       });
     } finally {
       setTesting(false);
@@ -103,7 +104,7 @@ function AiSettingsForm({ initialUrl, initialToken }: { initialUrl: string; init
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
-          hint="Only if your gateway requires one (GATEWAY_TOKEN). Stored in the Android keystore."
+          hint="Leave empty to use the app’s own. Only needed for your own gateway. Stored in the Android keystore."
         />
         <View style={styles.actions}>
           <Button label="Save" onPress={() => void save()} loading={saving} disabled={!!urlError} fullWidth />

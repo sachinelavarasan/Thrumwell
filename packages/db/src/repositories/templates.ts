@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { newId } from '../ids.js';
 import { mealTemplates, type MealType, type Verification } from '../schema.js';
@@ -108,8 +108,14 @@ export function createTemplateRepository(db: Db, diary: DiaryRepository) {
       if (!t) throw new Error('Saved meal not found');
       const factor = servings / t.servings;
       const logId = diary.addEntry({ ...to, source: 'template', items: t.items.map((i) => scaleLogItem(i, factor)) });
-      db.update(mealTemplates).set({ lastUsedAt: Date.now() }).where(eq(mealTemplates.id, id)).run();
+      repo.markUsed([id]);
       return logId;
+    },
+
+    /** Move saved meals up the list after they were logged as part of a larger entry. */
+    markUsed(ids: readonly string[]): void {
+      if (ids.length === 0) return;
+      db.update(mealTemplates).set({ lastUsedAt: Date.now() }).where(inArray(mealTemplates.id, [...ids])).run();
     },
 
     setFavorite(id: string, isFavorite: boolean): void {

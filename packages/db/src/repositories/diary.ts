@@ -7,7 +7,7 @@ import {
   sumMacros,
   type Macros,
 } from '@thrumwell/nutrition-core';
-import { asc, desc, eq, inArray, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, lte } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { toLocalDate } from '../dates.js';
 import { newId } from '../ids.js';
@@ -71,6 +71,24 @@ export interface LoggingStreak {
   loggedToday: boolean;
 }
 
+export interface Portion {
+  quantity: number;
+  unit: string;
+}
+
+/** An earlier meal that can be logged again. */
+export interface PreviousMeal {
+  /** The latest day it was eaten; `items` are that day's portions. */
+  localDate: string;
+  items: FoodLogItem[];
+  /** On how many days the same foods were eaten, whatever the portions. */
+  count: number;
+}
+
+/** How portions are looked up: a database food and a scanned product never share an id space. */
+export const foodKey = (foodItemId: string) => `food:${foodItemId}`;
+export const productKey = (productId: string) => `product:${productId}`;
+
 export interface DaySummary {
   localDate: string;
   meals: MealSummary[];
@@ -130,9 +148,9 @@ const roundMacros = (m: Macros): Macros => ({
 });
 
 /** Calendar arithmetic (not ms), so DST changes can't skip or repeat a day. */
-function previousDate(localDate: string): string {
+function previousDate(localDate: string, days = 1): string {
   const [y, m, d] = localDate.split('-').map(Number);
-  return toLocalDate(new Date(y!, m! - 1, d! - 1));
+  return toLocalDate(new Date(y!, m! - 1, d! - days));
 }
 
 export function createDiaryRepository(db: Db) {
@@ -303,6 +321,64 @@ export function createDiaryRepository(db: Db) {
 
     deleteLog(logId: string): void {
       db.delete(foodLogs).where(eq(foodLogs.id, logId)).run();
+    },
+
+    /**
+     * The latest different portions of each food and product, newest first, by
+     * `foodKey` / `productKey`. Looks at the last `rows` logged items only.
+     */
+    recentPortions(perFood = 3, rows = 1000): Map<string, Portion[]> {
+      const logged = db
+        .select({
+          foodItemId: foodLogItems.foodItemId,
+          productId: foodLogItems.productId,
+          quantity: foodLogItems.quantity,
+          unit: foodLogItems.unit,
+        })
+        .from(foodLogItems)
+        .innerJoin(foodLogs, eq(foodLogs.id, foodLogItems.foodLogId))
+        .orderBy(desc(foodLogs.eatenAt), desc(foodLogs.createdAt))
+        .limit(rows)
+        .all();
+      const portions = new Map<string, Portion[]>();
+      for (const { foodItemId, productId, quantity, unit } of logged) {
+        const key = foodItemId ? foodKey(foodItemId) : productId ? productKey(productId) : null;
+        if (!key || quantity <= 0) continue;
+        const known = portions.get(key) ?? [];
+        if (known.length >= perFood || known.some((p) => p.quantity === quantity && p.unit === unit)) continue;
+        portions.set(key, [...known, { quantity, unit }]);
+      }
+      return portions;
+    },
+
+    /** Different meals of one type in the `days` before a date, newest first. Same foods = same meal. */
+    previousMeals(mealType: MealType, before: string, days = 30): PreviousMeal[] {
+      const logs = logsWithItems(
+        db
+          .select()
+          .from(foodLogs)
+          .where(
+            and(
+              eq(foodLogs.mealType, mealType),
+              lt(foodLogs.localDate, before),
+              gte(foodLogs.localDate, previousDate(before, days)),
+            ),
+          )
+          .orderBy(desc(foodLogs.localDate), asc(foodLogs.eatenAt))
+          .all(),
+      );
+      const byDate = new Map<string, FoodLogItem[]>();
+      for (const l of logs) byDate.set(l.localDate, [...(byDate.get(l.localDate) ?? []), ...l.items]);
+      const meals = new Map<string, PreviousMeal>();
+      for (const [localDate, items] of byDate) {
+        if (items.length === 0) continue;
+        const foods = new Set(items.map((i) => i.foodItemId ?? i.productId ?? i.name.toLowerCase()));
+        const same = JSON.stringify([...foods].sort());
+        const known = meals.get(same);
+        if (known) known.count += 1;
+        else meals.set(same, { localDate, items, count: 1 });
+      }
+      return [...meals.values()];
     },
 
     /** Copy every item of one day's meal into a single new entry (e.g. "same breakfast as yesterday"). */

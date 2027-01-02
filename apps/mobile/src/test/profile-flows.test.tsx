@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { bodyweightEntries } from '@thrumwell/db';
+import { bodyweightEntries, targetHistory } from '@thrumwell/db';
 import { dayTypeTargets, suggestPlan } from '@thrumwell/nutrition-core';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Text } from 'react-native';
@@ -239,6 +239,7 @@ describe('workout-day targets elsewhere', () => {
     const today = todayLocal();
     handle.repositories.settings.set('matchWorkoutDays', true);
     handle.repositories.settings.set('trainingDays', [weekdayOf(today)]);
+    handle.db.update(targetHistory).set({ localDate: shiftDate(today, -7) }).run();
     const { Wrapper } = createWrapper(handle);
     renderRouter({ '(tabs)/index': TodayTab, '(tabs)/food': FoodTab }, { initialUrl: url, wrapper: Wrapper });
 

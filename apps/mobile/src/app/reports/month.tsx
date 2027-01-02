@@ -1,4 +1,4 @@
-import type { BodyweightEntry, Goal, WeightUnit } from '@thrumwell/db';
+import type { BodyweightEntry, Goal, TargetSnapshot, WeightUnit } from '@thrumwell/db';
 import {
   goalProgress,
   summarizePeriod,
@@ -6,6 +6,7 @@ import {
   weightTrend,
   type DayData,
   type PersonalRecord,
+  type Targets,
 } from '@thrumwell/nutrition-core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -15,8 +16,8 @@ import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import { AppText, ErrorState, ListRow, LoadingState, StatRow, Surface } from '@/components/ui';
 import { DateSelector } from '@/features/calendar/date-selector';
 import { todayLocal } from '@/features/food/format';
-import { calorieTargetFor } from '@/features/goals/day-targets';
-import { useGoal } from '@/features/profile/queries';
+import { periodTarget, targetNotes, useDayGoals } from '@/features/goals/day-targets';
+import { useGoal, useTargetHistory } from '@/features/profile/queries';
 import { ActivityStats, Card, MacroSplit, NutritionAverages, targetsOf } from '@/features/progress/components';
 import { formatBodyWeight, formatChange, percent, shortDate } from '@/features/progress/format';
 import { GoalProgress } from '@/features/progress/overview';
@@ -39,8 +40,11 @@ export default function MonthlyReportScreen() {
   const weighIns = useWeighIns('', to);
   const records = useRecordsBetween(from, to);
   const goal = useGoal();
+  const goals = useDayGoals();
+  const history = useTargetHistory().data;
   const settings = useSettings();
-  const ready = days.data && weighIns.data && records.data && goal.data !== undefined && settings.data;
+  const ready =
+    days.data && weighIns.data && records.data && goal.data !== undefined && goals !== undefined && history && settings.data;
 
   return (
     <ScreenContainer>
@@ -58,7 +62,8 @@ export default function MonthlyReportScreen() {
           days={days.data!}
           weighIns={weighIns.data!}
           records={records.data!}
-          targetFor={calorieTargetFor(goal.data, settings.data)}
+          targetsFor={(d) => targetsOf(goals?.(d)?.goal)}
+          history={history}
           goal={goal.data ?? null}
           unit={settings.data!.weightUnit}
         />
@@ -76,7 +81,8 @@ function MonthBody({
   records,
   goal,
   unit,
-  targetFor,
+  targetsFor,
+  history,
 }: {
   from: string;
   to: string;
@@ -86,11 +92,13 @@ function MonthBody({
   records: { workoutId: string; localDate: string; exerciseName: string; records: PersonalRecord[] }[];
   goal: Goal | null;
   unit: WeightUnit;
-  /** Set when workout and rest days have different targets. */
-  targetFor?: (localDate: string) => number;
+  /** Each day's own targets; null when not known. */
+  targetsFor: (localDate: string) => Targets | null;
+  history: readonly TargetSnapshot[];
 }) {
-  const targets = targetsOf(goal);
-  const s = summarizePeriod({ from, to, today, days, targets, calorieTargetFor: targetFor, weighIns });
+  const s = summarizePeriod({ from, to, today, days, targetsFor, weighIns });
+  const target = periodTarget(days.map((d) => d.localDate), targetsFor);
+  const unrated = s.daysLogged > 0 && s.daysWithTarget === 0;
   const trend = weightTrend(weighIns);
   const inMonth = trend.map((t, i) => ({ ...t, localDate: weighIns[i]!.localDate })).filter((t) => t.localDate >= from);
   const endKg = trend.length ? trend[trend.length - 1]!.trendKg : null;
@@ -112,7 +120,7 @@ function MonthBody({
             color: 'calories',
           },
           { label: 'Days logged', value: percent(s.loggingConsistency), icon: 'calendar-check', color: 'accent' },
-          { label: 'On target', value: `${s.daysOnTarget} days`, icon: 'target', color: 'positive' },
+          { label: 'On target', value: unrated ? '—' : `${s.daysOnTarget} days`, icon: 'target', color: 'positive' },
         ]}
       />
 
@@ -120,17 +128,22 @@ function MonthBody({
         <BarChart
           data={days.map((d) => ({ label: String(Number(d.localDate.slice(8))), value: d.localDate <= today ? d.calories : 0 }))}
           color="calories"
-          target={targets?.calories}
-          accessibilityLabel={`Calories by day for ${shown.length} days. Average ${s.average?.calories ?? 0} on logged days. Target ${targets?.calories ?? 'not set'}.`}
+          target={target?.kcal}
+          accessibilityLabel={`Calories by day for ${shown.length} days. Average ${s.average?.calories ?? 0} on logged days. Target ${target?.kcal ?? 'not known'}.`}
         />
         <AppText variant="caption">
-          Logged {s.daysLogged} of {s.daysElapsed} days; {s.daysOnTarget} within 10% of target.
+          Logged {s.daysLogged} of {s.daysElapsed} days{unrated ? '' : `; ${s.daysOnTarget} within 10% of that day’s target`}.
         </AppText>
+        {targetNotes(history, s, shortDate).map((n) => (
+          <AppText key={n} variant="caption">
+            {n}
+          </AppText>
+        ))}
       </Card>
 
       {s.average ? (
         <Card title="Average per logged day">
-          <NutritionAverages average={s.average} targets={targets} />
+          <NutritionAverages average={s.average} targets={s.averageTargets} />
           <MacroSplit split={s.macroSplit} />
         </Card>
       ) : null}

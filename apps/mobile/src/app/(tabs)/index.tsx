@@ -94,7 +94,7 @@ export default function TodayScreen() {
       actions={[
         { label: 'Snap meal', icon: 'camera-outline', onPress: () => router.push({ pathname: '/analyze', params: mealParams }) },
         { label: 'Barcode', icon: 'barcode-scan', onPress: () => router.push({ pathname: '/analyze/barcode', params: mealParams }) },
-        { label: 'Search', icon: 'magnify', onPress: () => router.push({ pathname: '/food/add', params: { date } }) },
+        { label: 'Quick add', icon: 'plus', onPress: () => router.push({ pathname: '/food/add', params: mealParams }) },
         { label: 'Weigh in', icon: 'scale-bathroom', onPress: logWeight },
       ]}
     />
@@ -143,7 +143,7 @@ export default function TodayScreen() {
       ) : (
         <>
           <Reveal index={0}>
-            <CalorieHero balance={balance} dayKind={goal.kind} />
+            <CalorieHero balance={balance} dayKind={goal.kind} unknownTarget={goal.unknown} />
           </Reveal>
 
           {goal.data ? (

@@ -6,7 +6,7 @@ import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import { AppText, Button, ErrorState, LoadingState, StatRow } from '@/components/ui';
 import { DateSelector } from '@/features/calendar/date-selector';
 import { diaryOn, todayLocal } from '@/features/food/format';
-import { useDayGoal } from '@/features/goals/day-targets';
+import { UNKNOWN_TARGET, useDayGoal } from '@/features/goals/day-targets';
 import { Card, MacroSplit, NutritionAverages, targetsOf } from '@/features/progress/components';
 import { useReportDays } from '@/features/progress/queries';
 import { WorkoutList } from '@/features/workouts/components';
@@ -48,6 +48,7 @@ export default function DailyReportScreen() {
 
           <Card title="Nutrition">
             <NutritionAverages average={d} targets={targets} />
+            {goal.unknown ? <AppText variant="caption">{UNKNOWN_TARGET}</AppText> : null}
             <MacroSplit split={macroSplit(d)} />
             <AppText variant="caption">{d.meals === 0 ? 'No meals logged.' : `${d.meals} of 4 meals logged.`}</AppText>
           </Card>

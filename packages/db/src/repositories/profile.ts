@@ -4,6 +4,7 @@ import type { Db } from '../client.js';
 import { toLocalDate } from '../dates.js';
 import { newId } from '../ids.js';
 import { bodyweightEntries, goals, profiles } from '../schema.js';
+import { recordTargets } from './targets.js';
 
 /** Thrumwell is single-user per database: the one profile row always has this id. */
 export const PROFILE_ID = 'local';
@@ -48,6 +49,7 @@ function upsertGoal(db: Db, input: GoalInput, now: number) {
     .values({ id: newId(), profileId: PROFILE_ID, ...input, startedAt: now, createdAt: now, updatedAt: now })
     .onConflictDoUpdate({ target: goals.profileId, set: { ...input, updatedAt: now } })
     .run();
+  recordTargets(db, now);
 }
 
 /**
@@ -92,7 +94,7 @@ export function createProfileRepository(db: Db) {
 
     /** Requires a profile (FK). Keeps `startedAt` from the first save. */
     saveGoal(input: GoalInput): Goal {
-      upsertGoal(db, input, Date.now());
+      db.transaction((tx) => upsertGoal(tx, input, Date.now()));
       return this.getGoal()!;
     },
 

@@ -1,13 +1,28 @@
-import type { FoodRecord, MealTemplate, MealType, ProductRecord } from '@thrumwell/db';
+import { foodKey, productKey, type FoodRecord, type MealTemplate, type MealType, type ProductRecord } from '@thrumwell/db';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { Button, IconButton, SearchInput, SectionHeader, SegmentedControl } from '@/components/ui';
-import { dateLabel, defaultMealFor, isMealType, MEAL_OPTIONS, todayLocal } from '@/features/food/format';
-import { MyFoods, SavedMeals, SearchResults } from '@/features/food/library';
-import { useTemplates } from '@/features/food/queries';
+import { Button, IconButton, SearchInput, SectionHeader, SegmentedControl, Surface } from '@/components/ui';
+import { dateLabel, defaultMealFor, diaryOn, isMealType, MEAL_LABELS, MEAL_OPTIONS, todayLocal } from '@/features/food/format';
+import { MyFoods, PickRow, SavedMeals, SearchResults, type Picker } from '@/features/food/library';
+import { useDay, useLogItems, usePreviousMeals, useRecentPortions, useTemplates } from '@/features/food/queries';
+import {
+  foodPick,
+  previousMealPick,
+  productPick,
+  removeLine,
+  repeatChoices,
+  setPortion,
+  templatePick,
+  togglePick,
+  trayLines,
+  traySource,
+  type TrayPick,
+} from '@/features/food/tray';
+import { TrayBar, TrayReview } from '@/features/food/tray-review';
+import { useFoodUnit } from '@/features/settings/use-settings';
 
 export default function AddFoodScreen() {
   const params = useLocalSearchParams<{ meal?: string; date?: string }>();
@@ -18,30 +33,84 @@ export default function AddFoodScreen() {
   const templates = useTemplates().data;
   const searching = deferred.trim().length > 0;
 
-  const openFood = (food: FoodRecord) => router.push({ pathname: '/food/[foodId]', params: { foodId: food.id, meal, date } });
+  const weight = useFoodUnit();
+  const portions = useRecentPortions().data;
+  const previous = usePreviousMeals(meal, date).data;
+  const day = useDay(date).data;
+  const [tray, setTray] = useState<TrayPick[]>([]);
+  const [reviewing, setReviewing] = useState(false);
+  const log = useLogItems();
+  // Once something is picked, rows pick too: opening another page would end in the diary and drop the tray.
+  const picking = tray.length > 0;
+
+  const picker: Picker = {
+    has: (id) => tray.some((p) => p.id === id),
+    toggle: (pick) => setTray((t) => togglePick(t, pick)),
+    food: (f) => foodPick(f, portions?.get(foodKey(f.id)), weight),
+    product: (p) => productPick(p, portions?.get(productKey(p.id)), weight),
+    meal: templatePick,
+  };
+
+  const openFood = (food: FoodRecord) =>
+    picking
+      ? picker.toggle(picker.food(food))
+      : router.push({ pathname: '/food/[foodId]', params: { foodId: food.id, meal, date } });
   const openTemplate = (t: MealTemplate) =>
-    router.push({ pathname: '/food/template/[templateId]', params: { templateId: t.id, meal, date } });
+    picking
+      ? picker.toggle(picker.meal(t))
+      : router.push({ pathname: '/food/template/[templateId]', params: { templateId: t.id, meal, date } });
   const openProduct = (p: ProductRecord) =>
-    router.push({ pathname: '/food/product/[productId]', params: { productId: p.id, meal, date } });
+    picking
+      ? picker.toggle(picker.product(p))
+      : router.push({ pathname: '/food/product/[productId]', params: { productId: p.id, meal, date } });
+
+  const mealName = MEAL_LABELS[meal].toLowerCase();
+  const repeats = repeatChoices(previous ?? []).map((c) => ({
+    pick: previousMealPick(c.meal, c.usual ? `Your usual ${mealName}` : `Last ${mealName}`),
+    foods: c.meal.items.map((it) => it.name).join(', '),
+  }));
+  const repeat = (pick: TrayPick) => {
+    if (!picker.has(pick.id)) picker.toggle(pick);
+    setReviewing(true);
+  };
+
+  const remove = (key: string) => {
+    const next = removeLine(tray, key);
+    setTray(next);
+    if (next.length === 0) setReviewing(false);
+  };
+  const logTray = () =>
+    log.mutate(
+      {
+        localDate: date,
+        mealType: meal,
+        items: trayLines(tray).map((l) => l.item),
+        source: traySource(tray),
+        templateIds: tray.flatMap((p) => p.templateId ?? []),
+      },
+      { onSuccess: () => router.dismissTo(diaryOn(date)) },
+    );
   const createCustom = () => router.push({ pathname: '/food/custom', params: { meal, date, name: query.trim() } });
 
   return (
-    <ScreenContainer>
+    <ScreenContainer footer={picking ? <TrayBar tray={tray} onReview={() => setReviewing(true)} /> : null}>
       <StackHeader
         title={`Add food · ${dateLabel(date)}`}
         right={
-          <View style={styles.headerActions}>
-            <IconButton
-              icon="camera-outline"
-              label="Analyze a photo"
-              onPress={() => router.push({ pathname: '/analyze', params: { meal, date } })}
-            />
-            <IconButton
-              icon="barcode-scan"
-              label="Scan a barcode"
-              onPress={() => router.push({ pathname: '/analyze/barcode', params: { meal, date } })}
-            />
-          </View>
+          picking ? null : (
+            <View style={styles.headerActions}>
+              <IconButton
+                icon="camera-outline"
+                label="Analyze a photo"
+                onPress={() => router.push({ pathname: '/analyze', params: { meal, date } })}
+              />
+              <IconButton
+                icon="barcode-scan"
+                label="Scan a barcode"
+                onPress={() => router.push({ pathname: '/analyze/barcode', params: { meal, date } })}
+              />
+            </View>
+          )
         }
       />
       <SegmentedControl value={meal} options={MEAL_OPTIONS} onChange={setMeal} accessibilityLabel="Meal" />
@@ -52,19 +121,49 @@ export default function AddFoodScreen() {
         label="Search foods"
       />
       {searching ? (
-        <SearchResults query={deferred} onOpen={openFood} onCreate={createCustom} />
+        <SearchResults query={deferred} onOpen={openFood} onCreate={picking ? undefined : createCustom} picker={picker} />
       ) : (
         <>
+          {repeats.length ? (
+            <View>
+              <SectionHeader title="Log again" />
+              <Surface padded={false}>
+                {repeats.map(({ pick, foods }, i) => (
+                  <PickRow
+                    key={pick.id}
+                    pick={pick}
+                    subtitle={foods}
+                    picker={picker}
+                    onPress={() => repeat(pick)}
+                    last={i === repeats.length - 1}
+                  />
+                ))}
+              </Surface>
+            </View>
+          ) : null}
           {templates?.length ? (
             <View>
               <SectionHeader title="Saved meals" />
-              <SavedMeals meals={templates} onOpen={openTemplate} />
+              <SavedMeals meals={templates} onOpen={openTemplate} picker={picker} />
             </View>
           ) : null}
-          <MyFoods onOpenFood={openFood} onOpenProduct={openProduct} hasMeals={!!templates?.length} />
+          <MyFoods onOpenFood={openFood} onOpenProduct={openProduct} hasMeals={!!templates?.length} picker={picker} />
         </>
       )}
-      <Button label="Create custom food" icon="plus" variant="secondary" onPress={createCustom} fullWidth />
+      {picking ? null : <Button label="Create custom food" icon="plus" variant="secondary" onPress={createCustom} fullWidth />}
+      <TrayReview
+        visible={reviewing}
+        tray={tray}
+        mealType={meal}
+        dayLabel={dateLabel(date)}
+        loggedKcal={day?.localDate === date ? (day.meals.find((m) => m.mealType === meal)?.totals.calories ?? 0) : 0}
+        saving={log.isPending}
+        failed={log.isError}
+        onPortion={(key, portion) => setTray((t) => setPortion(t, key, portion))}
+        onRemove={remove}
+        onClose={() => setReviewing(false)}
+        onLog={logTray}
+      />
     </ScreenContainer>
   );
 }

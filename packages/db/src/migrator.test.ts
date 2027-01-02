@@ -9,11 +9,11 @@ const EXPECTED_TABLES = [
   'bodyweight_entries', 'daily_summaries', 'exercises', 'food_categories',
   'food_favorites', 'food_items', 'food_log_items', 'food_logs', 'food_products',
   'goals', 'health_sync_records', 'meal_templates', 'profiles', 'reminders',
-  'water_logs', 'workout_routes', 'workout_sets', 'workouts',
+  'target_history', 'water_logs', 'workout_routes', 'workout_routines', 'workout_sets', 'workouts',
 ];
 
 describe('migrate', () => {
-  it('creates all 21 tables on a fresh database', () => {
+  it('creates every table on a fresh database', () => {
     const { db } = openMemoryDb();
     const result = migrate(db, migrations);
     expect(result.applied).toEqual(migrations.map((m) => m.tag));

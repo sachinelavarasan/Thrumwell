@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { bodyweightEntries, itemFromFood, seedExerciseId, seedFoodId, weekStartOf } from '@thrumwell/db';
+import { bodyweightEntries, itemFromFood, seedExerciseId, seedFoodId, targetHistory, weekStartOf } from '@thrumwell/db';
 import { bmi, suggestPlan, weightTrend } from '@thrumwell/nutrition-core';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
@@ -258,6 +258,29 @@ describe('reports', () => {
     expect(await screen.findByText(weekLabel(shiftDate(weekStartOf(today), -7)))).toBeTruthy();
     expect(await screen.findByLabelText('Days logged: 1/7')).toBeTruthy();
     expect(screen.getByText('No weigh-ins this week.')).toBeTruthy();
+  });
+
+  it('weekly: judges earlier days by the target they had, not by a new one', async () => {
+    const h = onboardedDb();
+    const goal = h.repositories.profile.getGoal()!;
+    const past = shiftDate(weekStartOf(today), -3);
+    const kcal = eat(h, past, 'dosa-masala', 4).calories;
+    h.db.update(targetHistory).set({ calorieTarget: kcal }).run(); // on target back then
+    h.repositories.profile.saveGoal({ ...goal, calorieTarget: kcal * 2 });
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: `/reports/week?start=${past}`, wrapper: Wrapper });
+    expect(await screen.findByLabelText('On target: 1')).toBeTruthy();
+  });
+
+  it('weekly: says when targets were not recorded yet', async () => {
+    const h = onboardedDb();
+    const past = shiftDate(weekStartOf(today), -3);
+    eat(h, past);
+    h.db.update(targetHistory).set({ localDate: today }).run();
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: `/reports/week?start=${past}`, wrapper: Wrapper });
+    expect(await screen.findByLabelText('On target: —')).toBeTruthy();
+    expect(screen.getByText(/1 earlier logged day isn’t compared/)).toBeTruthy();
   });
 
   it('weekly: honours a Sunday week start', async () => {

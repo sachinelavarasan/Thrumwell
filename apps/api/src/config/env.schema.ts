@@ -1,5 +1,26 @@
 import { z } from 'zod';
 
+/** A comma-separated list of access tokens. */
+const tokenList = z
+  .string()
+  .default('')
+  .transform((v) => v.split(',').map((t) => t.trim()).filter(Boolean))
+  .refine((list) => list.every((t) => t.length >= 24), 'each token must be at least 24 characters');
+
+/** A Google service-account key file, pasted as one line of JSON. */
+const serviceAccount = z
+  .string()
+  .optional()
+  .transform((v, ctx) => {
+    if (!v?.trim()) return undefined;
+    try {
+      return z.object({ client_email: z.string().email(), private_key: z.string().min(1) }).parse(JSON.parse(v));
+    } catch {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'must be the full JSON of a Google service-account key' });
+      return z.NEVER;
+    }
+  });
+
 /**
  * Every environment variable the AI gateway reads. Validated at boot so a
  * misconfigured deploy fails fast with a readable error.
@@ -30,9 +51,27 @@ export const envSchema = z
       .transform((v) => (v?.trim() ? v.trim() : undefined))
       .refine((v) => v === undefined || v.length >= 24, 'GATEWAY_TOKEN must be at least 24 characters'),
 
+    /**
+     * Tokens shipped inside the public app, separate from GATEWAY_TOKEN so they
+     * can be replaced. Keep the old one in the list until its app versions are gone.
+     */
+    GATEWAY_APP_TOKENS: tokenList,
+
+    /** Proof that a request comes from the real app: `off`, `monitor` (log only) or `enforce`. */
+    PLAY_INTEGRITY_MODE: z.enum(['off', 'monitor', 'enforce']).default('off'),
+    PLAY_SERVICE_ACCOUNT_JSON: serviceAccount,
+    ANDROID_PACKAGE_NAME: z.string().default('com.thrumwell.app'),
+
     SENTRY_DSN: z.string().url().optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.PLAY_INTEGRITY_MODE !== 'off' && !env.PLAY_SERVICE_ACCOUNT_JSON) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['PLAY_SERVICE_ACCOUNT_JSON'],
+        message: 'required unless PLAY_INTEGRITY_MODE is off',
+      });
+    }
     if (env.NODE_ENV === 'production' && !env.GEMINI_API_KEY) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GEMINI_API_KEY'], message: 'required in production' });
     }

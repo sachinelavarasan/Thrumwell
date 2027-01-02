@@ -3,9 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui';
 import { useDiaryWeek } from '@/features/food/queries';
-import { goalForDate } from '@/features/goals/day-targets';
-import { useGoal } from '@/features/profile/queries';
-import { useSettings } from '@/features/settings/use-settings';
+import { useDayGoals } from '@/features/goals/day-targets';
 import { Space, TouchTarget } from '@/theme/tokens';
 
 import { DateButton } from './date-button';
@@ -27,13 +25,12 @@ export function DayPicker({
 }) {
   const dates = stripDates(date, today);
   const eaten = useDiaryWeek(dates[0]!, dates[6]!).data;
-  const goal = useGoal().data;
-  const settings = useSettings().data;
+  const goals = useDayGoals();
   // Built from the dates, not the query, so the strip never waits for or flashes an older week.
   const days = dates.map((localDate) => ({
     localDate,
     calories: eaten?.find((d) => d.localDate === localDate)?.calories ?? 0,
-    target: goal ? goalForDate(goal, settings, localDate).goal.calorieTarget : 0,
+    target: goals?.(localDate)?.goal.calorieTarget ?? 0,
   }));
   return (
     <View style={styles.picker}>

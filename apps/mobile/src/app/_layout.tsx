@@ -108,6 +108,8 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
               <Stack.Screen name="track" options={RISE} />
               <Stack.Screen name="workout/strength" />
               <Stack.Screen name="workout/cardio" />
+              <Stack.Screen name="workout/routines" />
+              <Stack.Screen name="workout/routine" />
               <Stack.Screen name="workout/[workoutId]" />
               <Stack.Screen name="exercise/index" />
               <Stack.Screen name="exercise/[exerciseId]" />

@@ -16,6 +16,7 @@ import { Space } from '@/theme/tokens';
 const LABELS: Partial<Record<BackupTable, string>> = {
   profiles: 'Profile',
   goals: 'Goal & targets',
+  target_history: 'Target history',
   app_settings: 'Preferences',
   reminders: 'Reminders',
   food_items: 'Foods you created',
@@ -26,6 +27,7 @@ const LABELS: Partial<Record<BackupTable, string>> = {
   food_favorites: 'Favourites',
   meal_templates: 'Saved meals',
   exercises: 'Exercises you created',
+  workout_routines: 'Workout routines',
   workouts: 'Workouts',
   workout_sets: 'Sets',
   workout_routes: 'Walk & run routes',

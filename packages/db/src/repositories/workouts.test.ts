@@ -170,7 +170,7 @@ describe('workout repository', () => {
     const before = createRepositories(db).workouts;
     const input = { startedAt: at(7), exerciseId: RUN, intensity: 'moderate' as const, durationMin: 20, distanceKm: 3, bodyweightKg: 70 };
     const old = before.createCardio(input, 'tracked');
-    expect(migrate(db, migrations).applied).toEqual(['0002_workout_routes']);
+    expect(migrate(db, migrations).applied[0]).toBe('0002_workout_routes');
     const repos = createRepositories(db).workouts;
     expect(repos.get(old)).toMatchObject({ source: 'tracked', durationMin: 20 });
     expect(repos.route(old)).toBeNull();

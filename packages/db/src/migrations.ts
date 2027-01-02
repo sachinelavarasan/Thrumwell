@@ -63,5 +63,17 @@ export const migrations: readonly Migration[] = [
     "statements": [
       "CREATE TABLE `workout_routes` (\n\t`workout_id` text PRIMARY KEY NOT NULL,\n\t`points` text NOT NULL,\n\t`point_count` integer NOT NULL,\n\t`created_at` integer DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)) NOT NULL,\n\tFOREIGN KEY (`workout_id`) REFERENCES `workouts`(`id`) ON UPDATE no action ON DELETE cascade\n);"
     ]
+  },
+  {
+    "tag": "0003_target_history",
+    "statements": [
+      "CREATE TABLE `target_history` (\n\t`local_date` text PRIMARY KEY NOT NULL,\n\t`calorie_target` integer NOT NULL,\n\t`protein_target_g` integer NOT NULL,\n\t`carbs_target_g` integer NOT NULL,\n\t`fat_target_g` integer NOT NULL,\n\t`fiber_target_g` integer NOT NULL,\n\t`tdee_kcal` integer,\n\t`match_workout_days` integer DEFAULT false NOT NULL,\n\t`training_days` text NOT NULL,\n\t`created_at` integer DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)) NOT NULL,\n\t`updated_at` integer DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)) NOT NULL\n);"
+    ]
+  },
+  {
+    "tag": "0004_workout_routines",
+    "statements": [
+      "CREATE TABLE `workout_routines` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`name` text NOT NULL,\n\t`items_json` text NOT NULL,\n\t`last_used_at` integer,\n\t`created_at` integer DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)) NOT NULL,\n\t`updated_at` integer DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)) NOT NULL\n);"
+    ]
   }
 ];

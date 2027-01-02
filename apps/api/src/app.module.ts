@@ -6,6 +6,8 @@ import { AiModule } from './ai/ai.module.js';
 import { GatewayTokenGuard } from './common/gateway-token.guard.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { ConfigModule } from './config/config.module.js';
+import { PlayIntegrityGuard } from './integrity/play-integrity.guard.js';
+import { PlayIntegrityService } from './integrity/play-integrity.service.js';
 import { HealthModule } from './health/health.module.js';
 import { LegalModule } from './legal/legal.module.js';
 import { LoggerMiddleware } from './observability/logger.middleware.js';
@@ -31,9 +33,11 @@ import { LoggerMiddleware } from './observability/logger.middleware.js';
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
-    // Token first (cheap reject), then rate limits.
+    PlayIntegrityService,
+    // Token first (cheap reject), then rate limits, then the check that calls Google.
     { provide: APP_GUARD, useClass: GatewayTokenGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: PlayIntegrityGuard },
   ],
 })
 export class AppModule implements NestModule {

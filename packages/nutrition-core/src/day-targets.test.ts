@@ -37,13 +37,17 @@ describe('summarizePeriod with a target per day', () => {
     const day = (localDate: string, calories: number): DayData => ({
       localDate, calories, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0, meals: 1, workouts: 0, workoutMinutes: 0, burnedKcal: 0,
     });
-    const input = {
-      from: '2026-12-21', to: '2026-12-22', today: '2026-12-22',
-      days: [day('2026-12-21', 2300), day('2026-12-22', 2300)],
-      targets: { calories: 2064, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0 },
-    };
-    expect(summarizePeriod(input).daysOnTarget).toBe(0);
-    const calorieTargetFor = (d: string) => (d === '2026-12-21' ? 2152 : 1948);
-    expect(summarizePeriod({ ...input, calorieTargetFor }).daysOnTarget).toBe(1);
+    const days = [day('2026-12-21', 2300), day('2026-12-22', 2300)];
+    const period = { from: '2026-12-21', to: '2026-12-22', today: '2026-12-22', days };
+    const kcal = (calories: number) => ({ calories, proteinG: 100, carbsG: 0, fatG: 0, fiberG: 0 });
+    expect(summarizePeriod({ ...period, targetsFor: () => kcal(2064) }).daysOnTarget).toBe(0);
+    const own = (d: string) => kcal(d === '2026-12-21' ? 2152 : 1948);
+    expect(summarizePeriod({ ...period, targetsFor: own })).toMatchObject({
+      daysOnTarget: 1, daysWithTarget: 2, averageTargets: { calories: 2050, proteinG: 100 },
+    });
+    // A day without a known target isn't a miss, and the averages aren't held against half a target.
+    expect(summarizePeriod({ ...period, targetsFor: (d) => (d === '2026-12-21' ? kcal(2152) : null) })).toMatchObject({
+      daysOnTarget: 1, daysWithTarget: 1, averageTargets: null,
+    });
   });
 });

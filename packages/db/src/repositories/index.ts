@@ -10,7 +10,9 @@ import { createProductRepository } from './products.js';
 import { createProfileRepository } from './profile.js';
 import { createReminderRepository } from './reminders.js';
 import { createReportRepository } from './reports.js';
+import { createRoutineRepository } from './routines.js';
 import { createSettingsRepository } from './settings.js';
+import { createTargetRepository } from './targets.js';
 import { createTemplateRepository } from './templates.js';
 import { createWaterRepository } from './water.js';
 import { createWorkoutRepository } from './workouts.js';
@@ -26,7 +28,9 @@ export * from './products.js';
 export * from './profile.js';
 export * from './reminders.js';
 export * from './reports.js';
+export * from './routines.js';
 export * from './settings.js';
+export * from './targets.js';
 export * from './templates.js';
 export * from './water.js';
 export * from './workouts.js';
@@ -37,6 +41,7 @@ export function createRepositories(db: Db) {
   return {
     settings: createSettingsRepository(db),
     profile: createProfileRepository(db),
+    targets: createTargetRepository(db),
     foods: createFoodRepository(db),
     diary,
     templates: createTemplateRepository(db, diary),
@@ -46,6 +51,7 @@ export function createRepositories(db: Db) {
     aiHistory: createAiHistoryRepository(db),
     exercises: createExerciseRepository(db),
     workouts: createWorkoutRepository(db),
+    routines: createRoutineRepository(db),
     reports: createReportRepository(db),
     reminders: createReminderRepository(db),
     health: createHealthRepository(db),

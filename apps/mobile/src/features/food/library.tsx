@@ -1,24 +1,91 @@
 import type { FoodRecord, MealTemplate, ProductRecord } from '@thrumwell/db';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, EmptyState, Icon, IconBadge, ListRow, PressableScale, SectionHeader, Shelf, Surface, Tile } from '@/components/ui';
+import { AppText, EmptyState, Icon, IconBadge, IconButton, ListRow, PressableScale, SectionHeader, Shelf, Surface, Tile } from '@/components/ui';
 import { useFoodUnit } from '@/features/settings/use-settings';
 import { useTheme } from '@/theme/theme-provider';
 import { Space } from '@/theme/tokens';
 
 import { FoodRow } from './components';
-import { formatKcal, servingOf } from './format';
+import { formatKcal, formatQuantity, servingOf } from './format';
 import { useFavoriteProducts, useRecentProducts } from './product-queries';
 import { useCustomFoods, useFavoriteFoods, useFoodSearch, useRecentFoods } from './queries';
+import type { TrayPick } from './tray';
+
+/** Lets rows be picked into a tray, next to opening them. Without it a list only opens. */
+export interface Picker {
+  has: (id: string) => boolean;
+  toggle: (pick: TrayPick) => void;
+  food: (f: FoodRecord) => TrayPick;
+  product: (p: ProductRecord) => TrayPick;
+  meal: (t: MealTemplate) => TrayPick;
+}
+
+/** A row that opens the food, with a button beside it that picks it in the portion shown. */
+export function PickRow({
+  pick,
+  subtitle,
+  picker,
+  onPress,
+  last,
+}: {
+  pick: TrayPick;
+  subtitle?: string;
+  picker: Picker;
+  onPress: () => void;
+  last?: boolean;
+}) {
+  const { colors } = useTheme();
+  const picked = picker.has(pick.id);
+  const only = pick.source === 'manual' || pick.source === 'barcode' ? pick.lines[0]?.item : null;
+  const kcal = pick.lines.reduce((s, l) => s + l.item.calories, 0);
+  const portion = only ? formatQuantity(only.quantity, only.unit) : undefined;
+  return (
+    <View style={[styles.pickRow, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
+      <View style={styles.pickText}>
+        <ListRow
+          title={pick.name}
+          subtitle={[subtitle, portion].filter(Boolean).join(' · ') || undefined}
+          trailing={
+            <AppText variant="bodySecondary" numeric>
+              {formatKcal(kcal)}
+            </AppText>
+          }
+          onPress={onPress}
+          last
+        />
+      </View>
+      <IconButton
+        icon={picked ? 'check-circle' : 'plus-circle-outline'}
+        color="accent"
+        label={picked ? `Unpick ${pick.name}` : `Pick ${pick.name}`}
+        onPress={() => picker.toggle(pick)}
+      />
+    </View>
+  );
+}
 
 /** What the user can log from: search results, their foods and their saved meals. Shared by the Food tab and Add food. */
 
-export function FoodList({ foods, onOpen }: { foods: readonly FoodRecord[]; onOpen: (f: FoodRecord) => void }) {
+export function FoodList({
+  foods,
+  onOpen,
+  picker,
+}: {
+  foods: readonly FoodRecord[];
+  onOpen: (f: FoodRecord) => void;
+  picker?: Picker;
+}) {
   return (
     <Surface padded={false}>
-      {foods.map((f, i) => (
-        <FoodRow key={f.id} food={f} onPress={() => onOpen(f)} last={i === foods.length - 1} />
-      ))}
+      {foods.map((f, i) => {
+        const row = { onPress: () => onOpen(f), last: i === foods.length - 1 };
+        return picker ? (
+          <PickRow key={f.id} pick={picker.food(f)} picker={picker} {...row} />
+        ) : (
+          <FoodRow key={f.id} food={f} {...row} />
+        );
+      })}
     </Surface>
   );
 }
@@ -27,10 +94,13 @@ export function SearchResults({
   query,
   onOpen,
   onCreate,
+  picker,
 }: {
   query: string;
   onOpen: (f: FoodRecord) => void;
-  onCreate: () => void;
+  /** Left out while foods are picked: leaving the page would drop them. */
+  onCreate?: () => void;
+  picker?: Picker;
 }) {
   const results = useFoodSearch(query);
   if (!results.data) return null;
@@ -39,8 +109,8 @@ export function SearchResults({
       <EmptyState
         icon="food-off-outline"
         title={`No foods match “${query.trim()}”`}
-        message="Try a shorter or different name, or add it as your own food."
-        actionLabel="Create custom food"
+        message={onCreate ? 'Try a shorter or different name, or add it as your own food.' : 'Try a shorter or different name.'}
+        actionLabel={onCreate ? 'Create custom food' : undefined}
         onAction={onCreate}
       />
     );
@@ -48,7 +118,7 @@ export function SearchResults({
   return (
     <View style={styles.results}>
       <AppText variant="label">{results.data.length === 1 ? '1 result' : `${results.data.length} results`}</AppText>
-      <FoodList foods={results.data} onOpen={onOpen} />
+      <FoodList foods={results.data} onOpen={onOpen} picker={picker} />
     </View>
   );
 }
@@ -58,11 +128,13 @@ export function MyFoods({
   onOpenFood,
   onOpenProduct,
   hasMeals = false,
+  picker,
 }: {
   onOpenFood: (f: FoodRecord) => void;
   onOpenProduct: (p: ProductRecord) => void;
   /** Saved meals are listed above, so an empty library needs no explanation. */
   hasMeals?: boolean;
+  picker?: Picker;
 }) {
   const weight = useFoodUnit();
   const favorites = useFavoriteFoods().data;
@@ -87,30 +159,34 @@ export function MyFoods({
       {favorites.length ? (
         <View>
           <SectionHeader title="Favorites" />
-          <Shelf>
-            {favorites.map((f) => {
-              const s = servingOf(f, weight);
-              return (
-                <Tile
-                  key={f.id}
-                  icon="star"
-                  tone="gold"
-                  label={f.name}
-                  value={String(s.kcal)}
-                  unit="kcal"
-                  caption={s.label}
-                  accessibilityLabel={`${f.name}, ${s.kcal} kcal, ${s.label}`}
-                  onPress={() => onOpenFood(f)}
-                />
-              );
-            })}
-          </Shelf>
+          {picker ? (
+            <FoodList foods={favorites} onOpen={onOpenFood} picker={picker} />
+          ) : (
+            <Shelf>
+              {favorites.map((f) => {
+                const s = servingOf(f, weight);
+                return (
+                  <Tile
+                    key={f.id}
+                    icon="star"
+                    tone="gold"
+                    label={f.name}
+                    value={String(s.kcal)}
+                    unit="kcal"
+                    caption={s.label}
+                    accessibilityLabel={`${f.name}, ${s.kcal} kcal, ${s.label}`}
+                    onPress={() => onOpenFood(f)}
+                  />
+                );
+              })}
+            </Shelf>
+          )}
         </View>
       ) : null}
       {recent.length ? (
         <View>
           <SectionHeader title="Recent" />
-          <FoodList foods={recent} onOpen={onOpenFood} />
+          <FoodList foods={recent} onOpen={onOpenFood} picker={picker} />
         </View>
       ) : null}
       {products.length ? (
@@ -118,6 +194,18 @@ export function MyFoods({
           <SectionHeader title="Products" />
           <Surface padded={false}>
             {products.map((p, i) => {
+              if (picker) {
+                return (
+                  <PickRow
+                    key={p.id}
+                    pick={picker.product(p)}
+                    subtitle={p.brand ?? undefined}
+                    picker={picker}
+                    onPress={() => onOpenProduct(p)}
+                    last={i === products.length - 1}
+                  />
+                );
+              }
               const starred = favoriteProducts.some((f) => f.id === p.id);
               return (
                 <ListRow
@@ -137,7 +225,7 @@ export function MyFoods({
       {custom.length ? (
         <View>
           <SectionHeader title="My foods" />
-          <FoodList foods={custom} onOpen={onOpenFood} />
+          <FoodList foods={custom} onOpen={onOpenFood} picker={picker} />
         </View>
       ) : null}
     </>
@@ -145,8 +233,32 @@ export function MyFoods({
 }
 
 /** Saved meals, each with what is in it. */
-export function SavedMeals({ meals, onOpen }: { meals: readonly MealTemplate[]; onOpen: (t: MealTemplate) => void }) {
+export function SavedMeals({
+  meals,
+  onOpen,
+  picker,
+}: {
+  meals: readonly MealTemplate[];
+  onOpen: (t: MealTemplate) => void;
+  picker?: Picker;
+}) {
   const { colors } = useTheme();
+  if (picker) {
+    return (
+      <Surface padded={false}>
+        {meals.map((t, i) => (
+          <PickRow
+            key={t.id}
+            pick={picker.meal(t)}
+            subtitle={t.items.map((it) => it.name).join(', ')}
+            picker={picker}
+            onPress={() => onOpen(t)}
+            last={i === meals.length - 1}
+          />
+        ))}
+      </Surface>
+    );
+  }
   return (
     <Surface padded={false}>
       {meals.map((t, i) => {
@@ -183,6 +295,8 @@ export function SavedMeals({ meals, onOpen }: { meals: readonly MealTemplate[]; 
 
 const styles = StyleSheet.create({
   results: { gap: Space.sm },
+  pickRow: { flexDirection: 'row', alignItems: 'center', paddingRight: Space.sm },
+  pickText: { flex: 1 },
   meal: { flexDirection: 'row', alignItems: 'center', gap: Space.md, padding: Space.lg },
   text: { flex: 1, gap: 2 },
 });

@@ -162,13 +162,21 @@ export interface DraftSet {
   reps: string;
   weight: string;
   rest: string;
+  /** Ticked off in a workout being done now. */
+  done?: boolean;
 }
+
+export type LastSet = { reps: number | null; weightKg: number | null };
 
 export interface DraftBlock {
   key: string;
   exerciseId: string;
   name: string;
   sets: DraftSet[];
+  /** The last session's sets, to compare with. */
+  last?: readonly LastSet[];
+  /** Targets copied from the routine it was started from. */
+  plan?: { sets: number; repsMin: number; repsMax: number; restSec: number };
 }
 
 let counter = 0;
@@ -179,13 +187,13 @@ export const emptySet = (from?: Partial<DraftSet>): DraftSet => ({ reps: '', wei
 /** A new block, prefilled from the last session's sets when there is one. */
 export function newBlock(
   exercise: { id: string; name: string },
-  lastSets: readonly { reps: number | null; weightKg: number | null }[],
+  lastSets: readonly LastSet[],
   unit: WeightUnit,
 ): DraftBlock {
   const sets = lastSets.length
     ? lastSets.map((s) => emptySet({ reps: s.reps ? String(s.reps) : '', weight: weightInputValue(s.weightKg, unit) }))
     : [emptySet()];
-  return { key: draftKey(), exerciseId: exercise.id, name: exercise.name, sets };
+  return { key: draftKey(), exerciseId: exercise.id, name: exercise.name, sets, last: lastSets };
 }
 
 export function blocksFromWorkout(w: WorkoutDetail, unit: WeightUnit): DraftBlock[] {
@@ -209,6 +217,12 @@ const num = (text: string): number | null | 'invalid' => {
   const n = Number(t);
   return Number.isFinite(n) && n >= 0 ? n : 'invalid';
 };
+
+/** The same typed weight in another unit; anything that isn't a number stays as typed. */
+export function convertWeightInput(text: string, from: WeightUnit, to: WeightUnit): string {
+  const n = num(text);
+  return from === to || n === null || n === 'invalid' ? text : weightInputValue(exactToKg(n, from), to);
+}
 
 /**
  * Convert the editor draft into repository input. Sets without reps are

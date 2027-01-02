@@ -13,7 +13,7 @@ import { shiftWeek } from './dates';
 export interface WeekDay {
   localDate: string;
   calories: number;
-  /** That day's own calorie target; 0 without a goal. */
+  /** That day's own calorie target; 0 without a goal, or when it isn't known. */
   target: number;
 }
 
@@ -82,7 +82,8 @@ export function WeekStrip({
                 <NutritionRing
                   value={d.target > 0 ? d.calories : d.calories > 0 ? 1 : 0}
                   target={d.target > 0 ? d.target : 1}
-                  color={over ? 'warning' : 'accent'}
+                  // Food but no known target: a grey ring, so it doesn't read as a target met.
+                  color={over ? 'warning' : d.target > 0 ? 'accent' : 'textTertiary'}
                   size={RING}
                   stroke={3}
                   center={

@@ -11,6 +11,7 @@ export const profileKeys = {
   profile: ['profile', 'me'] as const,
   goal: ['profile', 'goal'] as const,
   weight: ['profile', 'current-weight'] as const,
+  targetHistory: ['profile', 'target-history'] as const,
 };
 
 export function useOnboarded() {
@@ -26,6 +27,12 @@ export function useProfile() {
 export function useGoal() {
   const { profile } = useRepositories();
   return useQuery({ queryKey: profileKeys.goal, queryFn: () => profile.getGoal() });
+}
+
+/** Every change of targets, oldest first. */
+export function useTargetHistory() {
+  const { targets } = useRepositories();
+  return useQuery({ queryKey: profileKeys.targetHistory, queryFn: () => targets.history() });
 }
 
 /** Latest weigh-in → goal start weight → the user's default-weight setting. */

@@ -110,6 +110,26 @@ export const goals = sqliteTable(
   (t) => [uniqueIndex('goals_profile_uq').on(t.profileId)],
 );
 
+/**
+ * The targets in effect from `localDate` until the next row: one row per day
+ * they changed (the last change of that day wins). Days before the first row
+ * have no known target.
+ */
+export const targetHistory = sqliteTable('target_history', {
+  localDate: text('local_date').primaryKey(),
+  calorieTarget: integer('calorie_target').notNull(),
+  proteinTargetG: integer('protein_target_g').notNull(),
+  carbsTargetG: integer('carbs_target_g').notNull(),
+  fatTargetG: integer('fat_target_g').notNull(),
+  fiberTargetG: integer('fiber_target_g').notNull(),
+  tdeeKcal: integer('tdee_kcal'),
+  /** Workout / rest day settings at the time: they change a day's target too. */
+  matchWorkoutDays: bool('match_workout_days').notNull().default(false),
+  trainingDays: text('training_days', { mode: 'json' }).$type<number[]>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
 // ──────────────────────────── food ─────────────────────────────
 
 export const foodCategories = sqliteTable('food_categories', {
@@ -331,6 +351,25 @@ export const workoutSets = sqliteTable(
     index('workout_sets_exercise_idx').on(t.exerciseId),
   ],
 );
+
+/** One exercise of a routine. Ordered by its place in the list. */
+export interface RoutineItem {
+  exerciseId: string;
+  sets: number;
+  repsMin: number;
+  repsMax: number;
+  restSec: number;
+}
+
+/** Plans to start workouts from. Workouts copy them and keep no link, so history never changes. */
+export const workoutRoutines = sqliteTable('workout_routines', {
+  id: id(),
+  name: text('name').notNull(),
+  items: text('items_json', { mode: 'json' }).$type<RoutineItem[]>().notNull(),
+  lastUsedAt: integer('last_used_at', { mode: 'number' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
 
 export const activityLogs = sqliteTable(
   'activity_logs',

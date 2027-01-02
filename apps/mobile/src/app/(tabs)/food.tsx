@@ -105,7 +105,7 @@ function Diary({ date, today, onDate }: { date: string; today: string; onDate: (
       ) : (
         <>
           <Reveal index={1}>
-            <DayTotals totals={day.data.totals} meals={day.data.meals} goal={goal.data} dayKind={goal.kind} />
+            <DayTotals totals={day.data.totals} meals={day.data.meals} goal={goal.data} dayKind={goal.kind} unknownTarget={goal.unknown} />
           </Reveal>
           <Reveal index={2}>
             <LogActions
