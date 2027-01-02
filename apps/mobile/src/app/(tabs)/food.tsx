@@ -10,14 +10,16 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LogoTile,
   Reveal,
   SearchInput,
   SegmentedControl,
 } from '@/components/ui';
 import { DayPicker } from '@/features/calendar/day-picker';
-import { DayTotals, LogActions, MealCard } from '@/features/food/diary';
+import { LogTiles } from '@/features/food/components';
+import { DayTotals, MealCard } from '@/features/food/diary';
 import { dateLabel, MEAL_LABELS, todayLocal } from '@/features/food/format';
-import { MyFoods, SavedMeals, SearchResults } from '@/features/food/library';
+import { FoodLibrary, SavedMeals, SearchResults } from '@/features/food/library';
 import { useCopyMeal, useDay, useTemplates } from '@/features/food/queries';
 import { useDayGoal } from '@/features/goals/day-targets';
 import { nextMealToLog } from '@/features/today/suggestions';
@@ -56,8 +58,8 @@ export default function FoodScreen() {
 
   return (
     <ScreenContainer page={section}>
-      <ScreenHeader title="Food" />
-      <SegmentedControl variant="tabs" value={section} options={SECTIONS} onChange={setSection} accessibilityLabel="Food section" />
+      <ScreenHeader title="Food" right={<LogoTile />} />
+      <SegmentedControl value={section} options={SECTIONS} onChange={setSection} accessibilityLabel="Food section" />
       {section !== 'diary' && date !== today ? (
         <AppText variant="bodySecondary" align="center">
           Adding to {dateLabel(date)}, the day open in your diary.
@@ -82,6 +84,8 @@ function Diary({ date, today, onDate }: { date: string; today: string; onDate: (
 
   const nextMeal = date === today && day.data ? nextMealToLog(day.data.meals, new Date().getHours()) : null;
 
+  const logParams = { date, ...(nextMeal ? { meal: nextMeal } : {}) };
+
   const open = (next: string) => {
     setNotice(null);
     onDate(next);
@@ -105,14 +109,23 @@ function Diary({ date, today, onDate }: { date: string; today: string; onDate: (
       ) : (
         <>
           <Reveal index={1}>
-            <DayTotals totals={day.data.totals} meals={day.data.meals} goal={goal.data} dayKind={goal.kind} unknownTarget={goal.unknown} />
+            <DayTotals totals={day.data.totals} goal={goal.data} dayKind={goal.kind} unknownTarget={goal.unknown} />
           </Reveal>
           <Reveal index={2}>
-            <LogActions
-              mealType={nextMeal}
-              onScan={() => router.push({ pathname: '/analyze', params: { date, ...(nextMeal ? { meal: nextMeal } : {}) } })}
-              onBarcode={() => router.push({ pathname: '/analyze/barcode', params: { date, ...(nextMeal ? { meal: nextMeal } : {}) } })}
-              onSearch={() => router.push({ pathname: '/food/add', params: { date } })}
+            <LogTiles
+              actions={[
+                {
+                  label: 'Snap meal',
+                  icon: 'camera-outline',
+                  onPress: () => router.push({ pathname: '/analyze', params: logParams }),
+                },
+                {
+                  label: 'Barcode',
+                  icon: 'barcode-scan',
+                  onPress: () => router.push({ pathname: '/analyze/barcode', params: logParams }),
+                },
+                { label: 'Search', icon: 'magnify', onPress: () => router.push({ pathname: '/food/add', params: logParams }) },
+              ]}
             />
           </Reveal>
           {notice ? (
@@ -147,16 +160,11 @@ function Foods({ date }: { date: string }) {
   const openFood = (food: FoodRecord) => router.push({ pathname: '/food/[foodId]', params: { foodId: food.id, date } });
   return (
     <>
-      <SearchInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search foods"
-        label="Search foods"
-      />
+      <SearchInput value={query} onChangeText={setQuery} placeholder="Search foods" label="Search foods" />
       {deferred.trim() ? (
         <SearchResults query={deferred} onOpen={openFood} onCreate={create} />
       ) : (
-        <MyFoods
+        <FoodLibrary
           onOpenFood={openFood}
           onOpenProduct={(p) => router.push({ pathname: '/food/product/[productId]', params: { productId: p.id, date } })}
         />
@@ -168,7 +176,8 @@ function Foods({ date }: { date: string }) {
 
 function Meals({ date, onDiary }: { date: string; onDiary: () => void }) {
   const meals = useTemplates();
-  if (meals.isError) return <ErrorState title="Couldn't load your saved meals" message="They are safe on this device. Try again." />;
+  if (meals.isError)
+    return <ErrorState title="Couldn't load your saved meals" message="They are safe on this device. Try again." />;
   if (!meals.data) return <LoadingState />;
   if (meals.data.length === 0) {
     return (
@@ -189,6 +198,4 @@ function Meals({ date, onDiary }: { date: string; onDiary: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  meals: { gap: Space.md },
-});
+const styles = StyleSheet.create({ meals: { gap: Space.md } });

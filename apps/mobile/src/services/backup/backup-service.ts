@@ -139,7 +139,7 @@ export interface BackupOptions {
 export function backupFileName(now = new Date(), encrypted = false, profileName = getActiveProfile().name): string {
   const p = (n: number) => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}`;
-  const slug = profileName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'account';
+  const slug = profileName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profile';
   return `thrumwell-backup-${slug}-${stamp}${encrypted ? '.encrypted' : ''}.json`;
 }
 

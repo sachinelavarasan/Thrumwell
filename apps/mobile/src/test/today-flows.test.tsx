@@ -58,7 +58,7 @@ describe('Today dashboard', () => {
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
 
-    expect(await screen.findByRole('header', { name: /^Good .+, Ravi$/ })).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Hello, Ravi' })).toBeTruthy();
     const target = handle.repositories.profile.getGoal()!.calorieTarget;
     expect(await screen.findByLabelText(`${fmt(target)} kilocalories left`)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /, nothing logged\. Add food$/ })).toHaveLength(4);
@@ -100,17 +100,13 @@ describe('Today dashboard', () => {
     expect(screen.getByText('kcal over')).toBeTruthy();
   });
 
-  it('quick actions are all enabled; Quick add opens add food', async () => {
+  it('offers every quick action; Search opens add food', async () => {
     const { Wrapper } = createWrapper(onboardedDb());
     renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
 
-    expect((await screen.findByRole('button', { name: 'Snap meal' })).props.accessibilityState).toMatchObject({
-      disabled: false,
-    });
-    for (const name of ['Barcode', 'Weigh in']) {
-      expect(screen.getByRole('button', { name }).props.accessibilityState).toMatchObject({ disabled: false });
-    }
-    fireEvent.press(screen.getByRole('button', { name: 'Quick add' }));
+    expect(await screen.findByRole('button', { name: 'Snap meal' })).toBeTruthy();
+    for (const name of ['Barcode', 'Weigh in']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByLabelText('Search foods')).toBeTruthy();
   });
 
@@ -164,18 +160,18 @@ describe('water on Today', () => {
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
 
-    expect(await screen.findByLabelText('Water: 0 litres')).toBeTruthy();
+    expect(await screen.findByLabelText('Water: 0 ml')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove last drink' })).toBeNull();
     const add = () => fireEvent.press(screen.getByRole('button', { name: 'Add a 250 ml glass of water' }));
     add();
-    expect(await screen.findByLabelText('Water: 0.25 litres')).toBeTruthy();
+    expect(await screen.findByLabelText('Water: 250 ml')).toBeTruthy();
     add();
-    expect(await screen.findByLabelText('Water: 0.5 litres')).toBeTruthy();
+    expect(await screen.findByLabelText('Water: 500 ml')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Remove last drink' }));
-    expect(await screen.findByLabelText('Water: 0.25 litres')).toBeTruthy();
+    expect(await screen.findByLabelText('Water: 250 ml')).toBeTruthy();
 
     fireEvent.press(screen.getByRole('button', { name: /^Yesterday, / }));
-    expect(await screen.findByLabelText('Water: 0 litres')).toBeTruthy();
+    expect(await screen.findByLabelText('Water: 0 ml')).toBeTruthy();
     expect(handle.repositories.water.dayTotalMl(todayLocal())).toBe(250);
   });
 
@@ -242,7 +238,7 @@ describe('suggestions and streak on Today', () => {
     const handle = onboardedDb();
     const { Wrapper, queryClient } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
-    await screen.findByLabelText('Water: 0 litres');
+    await screen.findByLabelText('Water: 0 ml');
     expect(screen.queryByText('From your saved meals.', { exact: false })).toBeNull();
 
     saveMeal(handle, 'Dal rice', 450, 18);
@@ -258,7 +254,7 @@ describe('suggestions and streak on Today', () => {
     logSeed(handle, 'idli', 2, 'piece', 'breakfast', shiftDate(today, -1));
     const { Wrapper, queryClient } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/', wrapper: Wrapper });
-    await screen.findByLabelText('Water: 0 litres');
+    await screen.findByLabelText('Water: 0 ml');
     expect(screen.queryByText(/logging streak/)).toBeNull();
 
     logSeed(handle, 'idli', 2, 'piece', 'breakfast', shiftDate(today, -2));

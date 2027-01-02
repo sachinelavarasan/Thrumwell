@@ -185,6 +185,7 @@ export function BarChart({
   accessibilityLabel,
   target,
   highlight,
+  highlightColor,
   unit,
   interactive = true,
 }: {
@@ -196,6 +197,8 @@ export function BarChart({
   target?: number | null;
   /** Index of the bar to emphasise (today, this week); the others are dimmed. */
   highlight?: number;
+  /** Marks the emphasised bar with its own colour instead, and leaves the others full strength. */
+  highlightColor?: ColorToken;
   /** Optional unit shown in the tap-to-inspect tooltip pill. */
   unit?: string;
   interactive?: boolean;
@@ -210,6 +213,7 @@ export function BarChart({
   const activeIdx = selected != null && selected < data.length ? selected : null;
   const fill = (i: number) => {
     if (activeIdx != null) return i === activeIdx ? colors[color] : `${colors[color]}40`;
+    if (highlightColor) return colors[i === highlight ? highlightColor : color];
     if (highlight == null || i === highlight) return colors[color];
     return `${colors[color]}55`;
   };

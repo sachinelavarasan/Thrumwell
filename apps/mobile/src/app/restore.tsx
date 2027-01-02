@@ -225,15 +225,15 @@ function Preview({
       {mismatch ? (
         <Surface muted style={styles.card} accessibilityRole="alert">
           <AppText variant="bodyStrong" color="warning">
-            This backup is {mismatch.theirs}’s, but you’re in {mismatch.here}’s account
+            This backup is {mismatch.theirs}’s, but you’re in {mismatch.here}’s profile
           </AppText>
           <AppText variant="bodySecondary">
             Restoring here adds {mismatch.theirs}’s diary, weights and workouts to {mismatch.here}’s. To keep them apart,
-            switch to (or add) {mismatch.theirs}’s account first and restore there.
+            switch to (or add) {mismatch.theirs}’s profile first and restore there.
           </AppText>
           {accounts ? (
             <Button
-              label="Switch account"
+              label="Switch profile"
               icon="account-switch-outline"
               variant="secondary"
               disabled={pending}
@@ -245,7 +245,7 @@ function Preview({
       ) : null}
 
       <Surface style={styles.card}>
-        <AppText variant="h3">{mismatch ? `Add to ${mismatch.here}’s account anyway` : 'Add to this phone'}</AppText>
+        <AppText variant="h3">{mismatch ? `Add to ${mismatch.here}’s profile anyway` : 'Add to this phone'}</AppText>
         <AppText variant="bodySecondary">
           Adds {incoming.toLocaleString('en-US')} new records. Anything already on this phone is kept as it is
           {p.keepsDeviceProfile ? ', including your current profile, goal and preferences' : ''}.

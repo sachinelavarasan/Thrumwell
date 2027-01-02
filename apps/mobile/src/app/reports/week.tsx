@@ -11,9 +11,12 @@ import { shiftDate, todayLocal } from '@/features/food/format';
 import { periodTarget, targetNotes, useDayGoals } from '@/features/goals/day-targets';
 import { useTargetHistory } from '@/features/profile/queries';
 import { ActivityStats, Card, MacroSplit, NutritionAverages, targetsOf } from '@/features/progress/components';
-import { formatChange, shortDate, weekday } from '@/features/progress/format';
-import { useReportDays, useWeighIns } from '@/features/progress/queries';
+import { formatChange, shortDate, weekday, weekLabel } from '@/features/progress/format';
+import { useRecordsBetween, useReportDays, useWeighIns } from '@/features/progress/queries';
+import { useWeekReview, WeekReviewCard } from '@/features/progress/week-review';
+import { ShareReport } from '@/features/reports/share-sheet';
 import { useSettings } from '@/features/settings/use-settings';
+import { useWorkoutsBetween } from '@/features/workouts/queries';
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -30,13 +33,33 @@ export default function WeeklyReportScreen() {
 
   const days = useReportDays(start, end);
   const weighIns = useWeighIns('', end);
+  const workouts = useWorkoutsBetween(start, end);
+  const records = useRecordsBetween(start, end);
   const goals = useDayGoals();
   const history = useTargetHistory().data;
   const ready = days.data && weighIns.data && goals !== undefined && history && settings.data;
 
+  const targetsFor = (d: string) => targetsOf(goals?.(d)?.goal);
+  const report =
+    ready && workouts.data && records.data
+      ? {
+          title: 'Weekly report',
+          period: weekLabel(start),
+          key: start,
+          today,
+          days: days.data!,
+          summary: summarizePeriod({ from: start, to: end, today, days: days.data!, targetsFor, weighIns: weighIns.data! }),
+          targetsFor,
+          workouts: workouts.data,
+          records: records.data,
+          unit: settings.data!.weightUnit,
+        }
+      : null;
+  const shareable = report && (report.summary.daysLogged > 0 || report.summary.workouts > 0);
+
   return (
     <ScreenContainer>
-      <StackHeader title="Weekly report" />
+      <StackHeader title="Weekly report" right={shareable ? <ShareReport report={report} /> : null} />
       <DateSelector unit="week" value={start} onChange={setPicked} />
       {days.isError || weighIns.isError ? (
         <ErrorState title="Couldn't build this report" />
@@ -49,7 +72,7 @@ export default function WeeklyReportScreen() {
           today={today}
           days={days.data!}
           weighIns={weighIns.data!}
-          targetsFor={(d) => targetsOf(goals?.(d)?.goal)}
+          targetsFor={targetsFor}
           history={history}
           unit={settings.data!.weightUnit}
         />
@@ -89,6 +112,8 @@ function WeekBody({
   const shown = days.filter((d) => d.localDate <= today);
   const target = periodTarget(days.map((d) => d.localDate), targetsFor);
   const notes = targetNotes(history, s, shortDate);
+  const review = useWeekReview(start);
+  const latest = end < today && shiftDate(end, 7) >= today;
   return (
     <>
       <StatRow
@@ -113,6 +138,8 @@ function WeekBody({
           },
         ]}
       />
+
+      {review ? <WeekReviewCard review={review} unit={unit} showFocus={latest} /> : null}
 
       <Card title="Daily calories">
         <BarChart

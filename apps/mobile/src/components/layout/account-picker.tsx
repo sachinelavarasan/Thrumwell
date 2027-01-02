@@ -80,7 +80,7 @@ function PickAccount({ onCreate }: { onCreate: () => void }) {
       </View>
 
       <View style={styles.bottom}>
-        <Button label="Create new account" icon="plus" variant="secondary" onPress={onCreate} fullWidth />
+        <Button label="Create new profile" icon="plus" variant="secondary" onPress={onCreate} fullWidth />
       </View>
     </>
   );
@@ -109,12 +109,12 @@ function CreateAccount({ onCancel }: { onCancel: () => void }) {
     <>
       <View style={styles.head}>
         <AppText variant="display" accessibilityRole="header">
-          Name the new account
+          Name the new profile
         </AppText>
         <AppText variant="bodySecondary">It keeps its own diary, goals and progress on this phone.</AppText>
       </View>
       <InputField
-        label="Account name"
+        label="Profile name"
         placeholder="e.g. Priya, Cut phase"
         value={name}
         onChangeText={setName}
@@ -124,7 +124,7 @@ function CreateAccount({ onCancel }: { onCancel: () => void }) {
         onSubmitEditing={create}
       />
       <View style={styles.actions}>
-        <Button label="Create account" onPress={create} disabled={!name.trim()} fullWidth />
+        <Button label="Create profile" onPress={create} disabled={!name.trim()} fullWidth />
         <Button label="Cancel" variant="ghost" onPress={onCancel} fullWidth />
       </View>
     </>

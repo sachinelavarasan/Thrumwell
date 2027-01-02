@@ -46,9 +46,9 @@ export default function ProfilesSettingsScreen() {
 
   return (
     <ScreenContainer>
-      <StackHeader title="Accounts" />
+      <StackHeader title="Profiles" />
       <AppText variant="bodySecondary">
-        Each account is completely separate on this phone — with its own setup, diary, goals, weights, workouts, custom foods, settings and backups.
+        Each profile is completely separate on this phone — with its own setup, diary, goals, weights, workouts, custom foods, settings and backups.
       </AppText>
 
       <View style={styles.list}>
@@ -62,7 +62,7 @@ export default function ProfilesSettingsScreen() {
               {isRenaming ? (
                 <View style={styles.renameBox}>
                   <InputField
-                    label="Account name"
+                    label="Profile name"
                     value={renameValue}
                     onChangeText={setRenameValue}
                     autoFocus
@@ -83,7 +83,7 @@ export default function ProfilesSettingsScreen() {
                   onPress={() => handleSwitch(p.id)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  accessibilityLabel={active ? `${p.name}, active account` : `Switch to ${p.name}`}
+                  accessibilityLabel={active ? `${p.name}, active profile` : `Switch to ${p.name}`}
                   style={styles.row}
                 >
                   <View style={[styles.avatar, { backgroundColor: active ? colors.accentMuted : colors.surfaceMuted }]}>
@@ -97,7 +97,7 @@ export default function ProfilesSettingsScreen() {
                       {p.pin ? <Icon name="lock-outline" size={14} color="textTertiary" /> : null}
                     </View>
                     <AppText variant="caption" color={active ? 'accent' : 'textSecondary'}>
-                      {active ? 'Active account' : 'Tap to switch'}
+                      {active ? 'Active profile' : 'Tap to switch'}
                     </AppText>
                   </View>
                   <IconButton
@@ -123,12 +123,12 @@ export default function ProfilesSettingsScreen() {
       {onboarded || activeProfile.pin ? <PinCard key={activeProfile.id} profile={activeProfile} /> : null}
 
       <Surface style={styles.addCard}>
-        <AppText variant="h3">Add account</AppText>
+        <AppText variant="h3">Add profile</AppText>
         <AppText variant="bodySecondary">
-          Starts a fresh account setup from the beginning (or lets you restore a backup). Great for a family member sharing this phone, or a separate cut or bulk track.
+          Starts a fresh setup from the beginning (or lets you restore a backup). Great for a family member sharing this phone, or a separate cut or bulk track.
         </AppText>
         <InputField
-          label="Account name"
+          label="Profile name"
           placeholder="e.g. Priya, Cut phase"
           value={newName}
           onChangeText={setNewName}
@@ -136,7 +136,7 @@ export default function ProfilesSettingsScreen() {
           onSubmitEditing={handleAdd}
         />
         <Button
-          label="Add account"
+          label="Add profile"
           icon="account-plus-outline"
           disabled={!newName.trim()}
           onPress={handleAdd}
@@ -146,9 +146,9 @@ export default function ProfilesSettingsScreen() {
 
       <ConfirmationDialog
         visible={!!deleteTarget}
-        title={`Delete ${deleteTarget?.name ?? 'account'}?`}
-        message={`This permanently removes ${deleteTarget?.pin ? 'this PIN-locked' : 'this'} account's diary, goals, weights, workouts and custom foods from this phone.${deleteTarget?.pin && deleteTarget.id !== activeProfile.id ? ' It is deleted without being opened.' : ''}`}
-        confirmLabel="Delete account"
+        title={`Delete ${deleteTarget?.name ?? 'profile'}?`}
+        message={`This permanently removes ${deleteTarget?.pin ? 'this PIN-locked' : 'this'} profile's diary, goals, weights, workouts and custom foods from this phone.${deleteTarget?.pin && deleteTarget.id !== activeProfile.id ? ' It is deleted without being opened.' : ''}`}
+        confirmLabel="Delete profile"
         destructive
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
@@ -181,7 +181,7 @@ function PinCard({ profile }: { profile: AppProfile }) {
     setPinValue('');
     setConfirm('');
     setError(null);
-    setNotice('PIN set. This account now asks for it when opened.');
+    setNotice('PIN set. This profile now asks for it when opened.');
   };
 
   const remove = async () => {
@@ -203,8 +203,8 @@ function PinCard({ profile }: { profile: AppProfile }) {
       </View>
       <AppText variant="bodySecondary">
         {profile.pin
-          ? 'The PIN is asked for when this account is opened, switched to, or after 5 minutes in the background.'
-          : 'Keeps others who share this phone out of this account’s diary. It’s a privacy lock: a forgotten PIN can’t be recovered.'}
+          ? 'The PIN is asked for when this profile is opened, switched to, or after 5 minutes in the background.'
+          : 'Keeps others who share this phone out of this profile’s diary. It’s a privacy lock: a forgotten PIN can’t be recovered.'}
       </AppText>
       {profile.pin ? (
         <>

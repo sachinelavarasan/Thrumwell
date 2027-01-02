@@ -22,9 +22,11 @@ import { ActivityStats, Card, MacroSplit, NutritionAverages, targetsOf } from '@
 import { formatBodyWeight, formatChange, percent, shortDate } from '@/features/progress/format';
 import { GoalProgress } from '@/features/progress/overview';
 import { useRecordsBetween, useReportDays, useWeighIns } from '@/features/progress/queries';
+import { ShareReport } from '@/features/reports/share-sheet';
 import { useSettings } from '@/features/settings/use-settings';
+import { useWorkoutsBetween } from '@/features/workouts/queries';
 import { RecordBadges } from '@/features/workouts/components';
-import { monthOf, monthRange } from '@/features/workouts/format';
+import { monthLabel, monthOf, monthRange } from '@/features/workouts/format';
 
 const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v);
 
@@ -39,6 +41,7 @@ export default function MonthlyReportScreen() {
   const days = useReportDays(from, to);
   const weighIns = useWeighIns('', to);
   const records = useRecordsBetween(from, to);
+  const workouts = useWorkoutsBetween(from, to);
   const goal = useGoal();
   const goals = useDayGoals();
   const history = useTargetHistory().data;
@@ -46,9 +49,27 @@ export default function MonthlyReportScreen() {
   const ready =
     days.data && weighIns.data && records.data && goal.data !== undefined && goals !== undefined && history && settings.data;
 
+  const targetsFor = (d: string) => targetsOf(goals?.(d)?.goal);
+  const report =
+    ready && workouts.data && records.data
+      ? {
+          title: 'Monthly report',
+          period: monthLabel(month),
+          key: month,
+          today,
+          days: days.data!,
+          summary: summarizePeriod({ from: from, to: to, today, days: days.data!, targetsFor, weighIns: weighIns.data! }),
+          targetsFor,
+          workouts: workouts.data,
+          records: records.data,
+          unit: settings.data!.weightUnit,
+        }
+      : null;
+  const shareable = report && (report.summary.daysLogged > 0 || report.summary.workouts > 0);
+
   return (
     <ScreenContainer>
-      <StackHeader title="Monthly report" />
+      <StackHeader title="Monthly report" right={shareable ? <ShareReport report={report} /> : null} />
       <DateSelector unit="month" value={month} onChange={setMonth} />
       {days.isError || weighIns.isError || records.isError ? (
         <ErrorState title="Couldn't build this report" />
@@ -62,7 +83,7 @@ export default function MonthlyReportScreen() {
           days={days.data!}
           weighIns={weighIns.data!}
           records={records.data!}
-          targetsFor={(d) => targetsOf(goals?.(d)?.goal)}
+          targetsFor={targetsFor}
           history={history}
           goal={goal.data ?? null}
           unit={settings.data!.weightUnit}

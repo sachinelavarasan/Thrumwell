@@ -3,7 +3,6 @@ import type { MealTemplate, MealType } from '@thrumwell/db';
 
 
 import { nextMealToLog, suggestMeals } from './suggestions';
-import { formatLitres, waterGlasses } from './water';
 
 const saved = (id: string, mealType: MealType | null, calories: number, proteinG: number, servings = 1) =>
   ({ id, name: id, mealType, servings, items: [{ calories, proteinG, carbsG: 0, fatG: 0, fiberG: 0 }] }) as unknown as MealTemplate;
@@ -42,19 +41,5 @@ describe('suggestMeals', () => {
 
   it('suggests nothing once the day is over target', () => {
     expect(suggestMeals([saved('a', 'dinner', 100, 5)], { ...left, kcalLeft: -50 })).toEqual([]);
-  });
-});
-
-describe('water', () => {
-  it('fills glasses toward the goal', () => {
-    expect(waterGlasses(1500, 2500)).toEqual({ count: 10, filled: 6 });
-    expect(waterGlasses(2000, 2100)).toEqual({ count: 9, filled: 8 });
-    expect(waterGlasses(5000, 2100)).toEqual({ count: 9, filled: 9 });
-    expect(waterGlasses(500, 0)).toBeNull();
-    expect(waterGlasses(500, 4000)).toBeNull();
-  });
-
-  it('formats litres', () => {
-    expect([0, 250, 1500, 2000].map(formatLitres)).toEqual(['0', '0.25', '1.5', '2']);
   });
 });

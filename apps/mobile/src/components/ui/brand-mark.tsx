@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/theme/theme-provider';
-import { Brand, type ColorToken } from '@/theme/tokens';
+import { Brand, Radius, type ColorToken } from '@/theme/tokens';
 
 /** Height of the mark relative to its width. */
 export const BRAND_MARK_RATIO = 624 / 655;
@@ -47,6 +47,16 @@ export function BrandMark({ width, part, color }: { width: number; part?: 'cross
   );
 }
 
+/** The mark in lime on a dark green tile, as it sits at the top of each tab. */
+export function LogoTile() {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.tile, { backgroundColor: colors.accent }]}>
+      <BrandMark width={20} color="lime" />
+    </View>
+  );
+}
+
 /** Corner radii of the logo's leaf: two round corners, two pointed ones. */
 export function leafCorners(round: number, point: number): ViewStyle {
   return {
@@ -84,5 +94,6 @@ export function Leaf({
 }
 
 const styles = StyleSheet.create({
+  tile: { width: 32, height: 32, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   leaf: { alignItems: 'center', justifyContent: 'center' },
 });

@@ -49,11 +49,11 @@ describe('root layout with a PIN-locked account', () => {
 
     renderRouter({ _layout: RootLayout, index: page('Home'), onboarding: page('Welcome to onboarding') }, { initialUrl: '/' });
 
-    expect(await screen.findByText('This account is locked')).toBeTruthy();
+    expect(await screen.findByText('This profile is locked')).toBeTruthy();
     for (const d of '1234') fireEvent.press(screen.getByRole('button', { name: d }));
     fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
 
     expect(await screen.findByText('Home', {}, { timeout: 5000 })).toBeTruthy();
-    expect(screen.queryByText('This account is locked')).toBeNull();
+    expect(screen.queryByText('This profile is locked')).toBeNull();
   });
 });

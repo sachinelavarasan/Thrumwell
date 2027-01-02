@@ -31,7 +31,7 @@ describe('Accounts opened with no history before onboarding', () => {
       },
       { initialUrl: '/settings/profiles' },
     );
-    expect(await screen.findByText('Accounts')).toBeTruthy();
+    expect(await screen.findByText('Profiles')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByText('Welcome to onboarding', {}, { timeout: 3000 })).toBeTruthy();
   });
@@ -44,7 +44,7 @@ describe('Accounts before the account is set up', () => {
       { _layout: RootLayout, onboarding: page('Welcome to onboarding'), 'settings/profiles': ProfilesScreen },
       { initialUrl: '/settings/profiles' },
     );
-    expect(await screen.findByText('Accounts')).toBeTruthy();
+    expect(await screen.findByText('Profiles')).toBeTruthy();
     expect(screen.queryByText(/with a PIN/)).toBeNull();
   });
 });
@@ -62,6 +62,6 @@ describe('first launch', () => {
       { initialUrl: '/' },
     );
     expect(await screen.findByText('Welcome to onboarding', {}, { timeout: 3000 })).toBeTruthy();
-    expect(screen.queryByText('Accounts')).toBeNull();
+    expect(screen.queryByText('Profiles')).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/theme-provider';
-import { Border, Radius, Space, Typography } from '@/theme/tokens';
+import { Radius, Space, Typography } from '@/theme/tokens';
 
 import { Duration } from './motion';
 
@@ -19,27 +19,21 @@ const shares = (options: readonly { label: string }[]) => {
 };
 
 /**
- * One choice out of a few, in a capsule. The highlight stretches towards the new
- * choice and settles on it. `tabs` is for switching a whole page: solid green,
- * like the picked day. Everywhere else the highlight is soft, so it never
- * competes with the screen's main button.
+ * One choice out of a few, in a soft green capsule. The dark pill stretches
+ * towards the new choice and settles on it.
  */
 export function SegmentedControl<T extends string | number>({
   value,
   options,
   onChange,
   accessibilityLabel,
-  variant = 'choice',
 }: {
   value: T;
   options: readonly SegmentOption<T>[];
   onChange: (v: T) => void;
   accessibilityLabel: string;
-  variant?: 'tabs' | 'choice';
 }) {
-  const { colors, ink, card } = useTheme();
-  const tabs = variant === 'tabs';
-  const fill = tabs ? colors.accent : colors.accentMuted;
+  const { colors, ink } = useTheme();
   const index = options.findIndex((o) => o.value === value);
   const [width, setWidth] = useState(0);
   const flex = shares(options);
@@ -73,11 +67,9 @@ export function SegmentedControl<T extends string | number>({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width - 2 * Border.width)}
-      style={[styles.track, { backgroundColor: colors.surface, borderColor: colors.border }, tabs && { boxShadow: card.boxShadow }]}>
-      {sliding ? (
-        <Animated.View pointerEvents="none" style={[styles.thumb, { backgroundColor: fill }, thumb]} />
-      ) : null}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.track, { backgroundColor: colors.surfaceMuted }]}>
+      {sliding ? <Animated.View pointerEvents="none" style={[styles.thumb, { backgroundColor: colors.accent }, thumb]} /> : null}
       {options.map((opt, i) => {
         const selected = opt.value === value;
         return (
@@ -90,9 +82,9 @@ export function SegmentedControl<T extends string | number>({
             style={({ pressed }) => [
               styles.segment,
               { flex: flex[i], opacity: pressed && !selected ? 0.5 : 1 },
-              selected && !sliding && { backgroundColor: fill },
+              selected && !sliding && { backgroundColor: colors.accent },
             ]}>
-            <SegmentLabel label={opt.label} selected={selected} from={ink.textSecondary} to={tabs ? ink.onAccent : ink.accent} />
+            <SegmentLabel label={opt.label} selected={selected} from={ink.textSecondary} to={ink.onAccent} />
           </Pressable>
         );
       })}
@@ -115,17 +107,11 @@ function SegmentLabel({ label, selected, from, to }: { label: string; selected: 
 }
 
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', borderRadius: Radius.pill, borderWidth: Border.width, padding: Space.xs, gap: Space.xs },
-  thumb: {
-    position: 'absolute',
-    left: Space.xs,
-    top: Space.xs,
-    bottom: Space.xs,
-    borderRadius: Radius.pill,
-  },
+  track: { flexDirection: 'row', borderRadius: Radius.pill, padding: Space.xs, gap: Space.xs },
+  thumb: { position: 'absolute', left: Space.xs, top: Space.xs, bottom: Space.xs, borderRadius: Radius.pill },
   segment: {
     paddingHorizontal: Space.sm,
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

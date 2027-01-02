@@ -7,13 +7,13 @@ import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
 import {
   AnimatedNumber,
   AppText,
+  BentoGrid,
   Collapse,
   Duration,
   FadeFill,
   Icon,
   PressableScale,
   SegmentedControl,
-  Surface,
   ToggleRow,
 } from '@/components/ui';
 import { todayLocal } from '@/features/food/format';
@@ -31,13 +31,13 @@ const DAY_OPTIONS = [
   { value: 'rest', label: 'Rest day' },
 ] as const satisfies readonly { value: DayKind; label: string }[];
 
-/** The day's calories, what they are made of, and which days are workout days. */
-export function PlanCard({ goal, settings }: { goal: Goal; settings: AppSettings }) {
+/** The day's calories, what they are made of, and which days are workout days. Sits straight on the page. */
+export function DailyPlan({ goal, settings }: { goal: Goal; settings: AppSettings }) {
   const { colors } = useTheme();
   const update = useUpdateSetting();
   const toggleDay = useToggleTrainingDay();
   const [picked, setPicked] = useState<DayKind | null>(null);
-  const { matchWorkoutDays: on, trainingDays, weekStartsOn, dailyWaterGoalMl } = settings;
+  const { matchWorkoutDays: on, trainingDays, weekStartsOn } = settings;
   const types = activeDayTypes(goal, settings);
   // Opens on the kind of day it is today.
   const kind = types ? (picked ?? goalForDate(goal, settings, todayLocal()).kind ?? 'workout') : null;
@@ -49,14 +49,10 @@ export function PlanCard({ goal, settings }: { goal: Goal; settings: AppSettings
     { label: 'Fat', grams: target.fatTargetG, kcal: target.fatTargetG * 9, color: 'fat' },
   ];
   const macroKcal = macros.reduce((n, m) => n + m.kcal, 0);
-  const extras = [
-    goal.fiberTargetG > 0 ? `${goal.fiberTargetG} g fiber` : null,
-    dailyWaterGoalMl > 0 ? `${dailyWaterGoalMl / 1000} L water` : null,
-  ].filter(Boolean);
   const per = kind === 'workout' ? 'kcal on workout days' : kind === 'rest' ? 'kcal on rest days' : 'kcal a day';
 
   return (
-    <Surface style={styles.card}>
+    <View style={styles.plan}>
       {kind ? <SegmentedControl accessibilityLabel="Day type" value={kind} options={DAY_OPTIONS} onChange={setPicked} /> : null}
 
       <View>
@@ -85,20 +81,12 @@ export function PlanCard({ goal, settings }: { goal: Goal; settings: AppSettings
               ))}
           </View>
         ) : null}
-        <View style={styles.row}>
+        <BentoGrid columns={4}>
           {macros.map((m) => (
-            <View key={m.label} style={styles.flex} accessible accessibilityLabel={`${m.label} target: ${m.grams} g`}>
-              <View style={styles.grams}>
-                <AnimatedNumber variant="metric" value={m.grams} />
-                <AppText variant="caption">g</AppText>
-              </View>
-              <AppText variant="bodySecondary" color={m.color}>
-                {m.label}
-              </AppText>
-            </View>
+            <Amount key={m.label} {...m} />
           ))}
-        </View>
-        {extras.length > 0 ? <AppText variant="bodySecondary">Plus {extras.join(' and ')} every day.</AppText> : null}
+          {goal.fiberTargetG > 0 ? <Amount label="Fiber" grams={goal.fiberTargetG} color="fiber" /> : null}
+        </BentoGrid>
       </View>
 
       <View style={[styles.block, styles.week, { borderTopColor: colors.border }]}>
@@ -123,7 +111,26 @@ export function PlanCard({ goal, settings }: { goal: Goal; settings: AppSettings
           </View>
         </Collapse>
       </View>
-    </Surface>
+    </View>
+  );
+}
+
+/** One nutrient's daily amount; the dot ties it to its part of the bar. */
+function Amount({ label, grams, color }: { label: string; grams: number; color: ColorToken }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.amount} accessible accessibilityLabel={`${label} target: ${grams} g`}>
+      <View style={styles.name}>
+        <View style={[styles.dot, { backgroundColor: colors[color] }]} />
+        <AppText variant="bodySecondary" style={styles.flex} numberOfLines={1}>
+          {label}
+        </AppText>
+      </View>
+      <View style={styles.grams}>
+        <AnimatedNumber variant="h2" value={grams} />
+        <AppText variant="bodySecondary">g</AppText>
+      </View>
+    </View>
   );
 }
 
@@ -157,14 +164,23 @@ function DayPill({ day, selected, onPress }: { day: number; selected: boolean; o
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { gap: Space.xxl, padding: Space.xl },
+  plan: { gap: Space.xl },
   source: { position: 'absolute', right: 0, top: Space.sm },
   block: { gap: Space.lg },
-  row: { flexDirection: 'row', gap: Space.sm },
+  amount: { flexGrow: 1, gap: Space.xs },
+  name: { flexDirection: 'row', alignItems: 'center', gap: Space.xs + 2 },
+  dot: { width: 10, height: 10, borderRadius: Radius.pill },
   bar: { flexDirection: 'row', gap: 3, height: 14 },
   segment: { borderRadius: Space.xs },
   week: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Space.lg },
   days: { flexDirection: 'row', gap: Space.xs + 2 },
   grams: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
-  pill: { height: 72, overflow: 'hidden', borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', gap: Space.xs },
+  pill: {
+    height: 72,
+    overflow: 'hidden',
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.xs,
+  },
 });

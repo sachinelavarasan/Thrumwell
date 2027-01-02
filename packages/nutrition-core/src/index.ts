@@ -17,3 +17,4 @@ export * from './reports.js';
 export * from './day-targets.js';
 export * from './insights.js';
 export * from './progression.js';
+export * from './week-review.js';

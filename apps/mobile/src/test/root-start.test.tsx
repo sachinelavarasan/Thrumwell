@@ -40,9 +40,9 @@ describe('app start', () => {
     expect(await screen.findByText('Who’s using Thrumwell?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open Profile 1, Last used' })).toBeTruthy();
 
-    fireEvent.press(screen.getByRole('button', { name: 'Create new account' }));
-    fireEvent.changeText(screen.getByLabelText('Account name'), 'Ravi');
-    fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Create new profile' }));
+    fireEvent.changeText(screen.getByLabelText('Profile name'), 'Ravi');
+    fireEvent.press(screen.getByRole('button', { name: 'Create profile' }));
 
     expect(await screen.findByText('Get started', {}, { timeout: 3000 })).toBeTruthy();
     const state = loadProfilesState();

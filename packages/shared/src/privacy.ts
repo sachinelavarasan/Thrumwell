@@ -53,9 +53,10 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
       ],
     },
     {
-      title: 'Backups and exports',
+      title: 'Backups, exports and shared reports',
       paragraphs: [
         'Backups and CSV exports are created only when you ask, and saved only where you choose. A backup can be protected with a password (AES-256-GCM encryption); the password is never stored. Restoring reads a file you pick and adds to, or replaces, the data on this phone.',
+        'Report images and PDFs are made on this phone only when you ask, and go only to the app or printer you choose. They leave out your name, and include your weight trend only if you turn that on.',
       ],
     },
     {

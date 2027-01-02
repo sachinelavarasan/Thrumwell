@@ -12,7 +12,7 @@ export function SectionHeader({ title, actionLabel, onAction }: { title: string;
       </AppText>
       {actionLabel && onAction ? (
         <Pressable accessibilityRole="button" onPress={onAction} hitSlop={12}>
-          <AppText variant="bodySecondary" color="accent">
+          <AppText variant="label" color="accent">
             {actionLabel}
           </AppText>
         </Pressable>
@@ -22,12 +22,7 @@ export function SectionHeader({ title, actionLabel, onAction }: { title: string;
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: Space.md,
-    marginBottom: Space.md,
-  },
+  row: { flexDirection: 'row', alignItems: 'baseline', gap: Space.md, marginBottom: Space.md },
   // Fills the row: sized to its own text, Android can round down and drop the last word.
   title: { flex: 1 },
 });

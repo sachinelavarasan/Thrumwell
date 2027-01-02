@@ -128,7 +128,7 @@ export function LockScreen() {
           accessibilityLabel={blocked ? 'Too many wrong tries. Try again in 30 seconds.' : undefined}
           accessibilityLiveRegion="polite"
           style={styles.status}>
-          {blocked ? `Too many wrong tries. Try again in ${wait} s.` : (error ?? 'This account is locked')}
+          {blocked ? `Too many wrong tries. Try again in ${wait} s.` : (error ?? 'This profile is locked')}
         </AppText>
       </View>
 
@@ -155,7 +155,7 @@ export function LockScreen() {
         <Button label="Forgot PIN?" variant="ghost" onPress={() => setShowForgot((v) => !v)} fullWidth />
         <Collapse open={showForgot}>
           <AppText variant="bodySecondary" align="center" accessibilityLiveRegion="polite">
-            A PIN can’t be recovered. Another account on this phone can delete this account (and its data) from Accounts.
+            A PIN can’t be recovered. Another profile on this phone can delete this profile (and its data) from Profiles.
           </AppText>
         </Collapse>
       </View>

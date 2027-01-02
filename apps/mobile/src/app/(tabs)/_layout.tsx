@@ -5,11 +5,11 @@ import { TabBar, type TabMeta } from '@/components/layout/tab-bar';
 import { useTheme } from '@/theme/theme-provider';
 
 const TABS: Record<string, TabMeta> = {
-  index: { title: 'Today', icon: 'home-outline', iconActive: 'home' },
-  food: { title: 'Food', icon: 'silverware-fork-knife', iconActive: 'silverware-fork-knife' },
-  activity: { title: 'Activity', icon: 'run', iconActive: 'run-fast' },
-  progress: { title: 'Progress', icon: 'chart-line', iconActive: 'chart-line' },
-  profile: { title: 'Profile', icon: 'account-outline', iconActive: 'account' },
+  index: { title: 'Today', icon: 'home-outline' },
+  food: { title: 'Food', icon: 'silverware-fork-knife' },
+  activity: { title: 'Activity', icon: 'pulse' },
+  progress: { title: 'Progress', icon: 'trending-up' },
+  profile: { title: 'Profile', icon: 'account-outline' },
 };
 
 export default function TabsLayout() {

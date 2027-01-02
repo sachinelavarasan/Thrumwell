@@ -1,6 +1,6 @@
 /**
  * The live counter shown in the notification shade and on the lock screen
- * while tracking: "Walk · 1.42 km" / "12:34 moving · 6:05 /km". It's
+ * while tracking: "Walk · 1.42 km · 1,930 steps" / "12:34 moving · 6:05 /km". It's
  * refreshed (in place, silently) as GPS fixes arrive, which the background
  * task receives every few seconds even with the screen off.
  *
@@ -17,6 +17,7 @@ import {
   MIN_SAVE_MS,
   movingMs,
   paceSecPerKm,
+  stepsAreLive,
   type LiveSession,
 } from './session';
 
@@ -33,7 +34,10 @@ export function liveNotificationContent(s: LiveSession, now: number): { title: s
   const pace = paceSecPerKm(s.distanceM, ms);
   const state = s.status === 'paused' ? 'Paused · ' : gpsLost(s, now) ? 'No GPS signal · ' : '';
   return {
-    title: `${KIND_LABEL[s.kind]} · ${formatKm(s.distanceM)} km`,
+    // Only a count that keeps going with the screen off: a frozen one would be wrong here.
+    title: `${KIND_LABEL[s.kind]} · ${formatKm(s.distanceM)} km${
+      stepsAreLive(s) ? ` · ${s.steps.toLocaleString('en-US')} ${s.steps === 1 ? 'step' : 'steps'}` : ''
+    }`,
     body: `${state}${formatClock(ms)} moving${pace != null ? ` · ${formatPace(pace)} /km` : ''}${
       ms < MIN_SAVE_MS ? ` · saves after ${formatClock(MIN_SAVE_MS)}` : ''
     }`,
@@ -44,7 +48,7 @@ async function ensureChannel(): Promise<void> {
   if (channelReady) return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Live tracking',
-    description: 'Time, distance and pace while you track a walk or run.',
+    description: 'Time, distance, steps and pace while you track a walk or run.',
     importance: Notifications.AndroidImportance.LOW, // silent, no pop-up
     sound: null,
     vibrationPattern: null,

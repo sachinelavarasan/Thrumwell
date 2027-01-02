@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Icon, SegmentedControl, Surface } from '@/components/ui';
+import { AppText, Button, Icon, Surface } from '@/components/ui';
 import { useTheme } from '@/theme/theme-provider';
 import { Space } from '@/theme/tokens';
 
@@ -55,39 +54,33 @@ export function TrackCard() {
     );
   }
 
-  return <TrackHero />;
+  return <TrackStart />;
 }
 
-const KINDS = [
-  { value: 'walk', label: 'Walk' },
-  { value: 'run', label: 'Run' },
-] as const;
-
-/** Idle state: pick walk or run and start straight away. */
-function TrackHero() {
-  const { colors } = useTheme();
-  const [kind, setKind] = useState<TrackKind>('walk');
-  const noun = KIND_LABEL[kind].toLowerCase();
+/** Nothing running: one tap starts a walk or a run straight away. */
+function TrackStart() {
+  const start = (kind: TrackKind) => router.push({ pathname: '/track', params: { kind, start: '1' } });
   return (
-    <Surface style={[styles.card, { backgroundColor: colors.accentMuted, borderColor: 'transparent', boxShadow: 'none' }]}>
-      <AppText variant="h2">Ready for a {noun}?</AppText>
-      <SegmentedControl accessibilityLabel="Walk or run" value={kind} options={KINDS} onChange={setKind} />
-      <Button
-        label={`Start ${noun}`}
-        icon={kind === 'run' ? 'run' : 'walk'}
-        onPress={() => router.push({ pathname: '/track', params: { kind, start: '1' } })}
-        fullWidth
-      />
-      <AppText variant="caption" color="textSecondary">
-        GPS route, distance and pace. Works offline and with the screen off.
-      </AppText>
-    </Surface>
+    <View style={styles.start}>
+      <View style={styles.buttons}>
+        <View style={styles.button}>
+          <Button label="Start walk" icon="walk" onPress={() => start('walk')} fullWidth />
+        </View>
+        <View style={styles.button}>
+          <Button label="Start run" icon="run" variant="secondary" onPress={() => start('run')} fullWidth />
+        </View>
+      </View>
+      <AppText variant="bodySecondary">GPS route, distance and pace. Works offline and with the screen off.</AppText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { gap: Space.lg },
+  start: { gap: Space.md },
+  // One above the other when large text leaves no room side by side.
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.md },
+  button: { flexGrow: 1, flexBasis: 150 },
   live: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   dot: { width: 10, height: 10, borderRadius: 5 },
 });

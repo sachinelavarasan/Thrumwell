@@ -31,4 +31,14 @@ describe('theme colours', () => {
   it('keeps tinted chips and filled buttons readable', () => {
     expect(failing([...TINT, ['positive', 'accentMuted'], ['onAccent', 'accent']])).toEqual([]);
   });
+
+  it('keeps the dark feature card readable', () => {
+    const on: ColorToken[] = ['onFeature', 'onFeatureMuted', 'lime', 'featureWarning'];
+    expect(failing(on.flatMap((t): [ColorToken, ColorToken][] => [[t, 'feature'], [t, 'featureRaised']]))).toEqual([]);
+  });
+
+  it('keeps text readable on the soft green of picked days, tabs and controls', () => {
+    const soft: ColorToken[] = ['surfaceMuted', 'accentMuted'];
+    expect(failing(soft.flatMap((s) => (['text', 'textSecondary', 'accent'] as const).map((t): [ColorToken, ColorToken] => [t, s])))).toEqual([]);
+  });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { bodyweightEntries, itemFromFood, seedExerciseId, seedFoodId, targetHistory, weekStartOf } from '@thrumwell/db';
 import { bmi, suggestPlan, weightTrend } from '@thrumwell/nutrition-core';
+import { render } from '@testing-library/react-native';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import ProgressScreen from '@/app/(tabs)/progress';
@@ -13,7 +14,10 @@ import LogWeightScreen from '@/app/weight/log';
 import WorkoutDetailScreen from '@/app/workout/[workoutId]';
 import { eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
 import { weekLabel } from '@/features/progress/format';
+import { WeekReviewPrompt } from '@/features/progress/week-review';
 
+import { fsMock, resetFileSystem } from './mocks/expo-file-system';
+import { resetSharing, shareMock } from './mocks/sharing';
 import { createTestDatabase, createWrapper } from './render';
 
 const routes = {
@@ -90,7 +94,7 @@ describe('Progress tab', () => {
     expect(screen.getByLabelText(`Healthy range: BMI ${bmi(last, 180)}`)).toBeTruthy();
     expect(screen.getByLabelText(`Goal ${progress}% complete`)).toBeTruthy();
     layoutCharts();
-    expect(screen.getByText(/dashed line is your 74 kg goal/)).toBeTruthy();
+    expect(screen.getByText(/Goal: 74 kg/)).toBeTruthy();
     // The newest five readings, newest first.
     expect(screen.getByText('77.6 kg')).toBeTruthy();
     expect(screen.queryByText('79.4 kg')).toBeNull();
@@ -270,6 +274,80 @@ describe('reports', () => {
     const { Wrapper } = createWrapper(h);
     renderRouter(routes, { initialUrl: `/reports/week?start=${past}`, wrapper: Wrapper });
     expect(await screen.findByLabelText('On target: 1')).toBeTruthy();
+  });
+
+  it('weekly: reviews a finished week, with a focus only for the latest', async () => {
+    const h = onboardedDb();
+    const start = shiftDate(weekStartOf(today), -7);
+    for (const i of [0, 1]) eat(h, shiftDate(start, i));
+    eat(h, shiftDate(start, -7));
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: `/reports/week?start=${start}`, wrapper: Wrapper });
+    expect(await screen.findByText('Log food on 4 days')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Previous week' }));
+    expect(await screen.findByLabelText('Days logged: 1/7')).toBeTruthy();
+    expect(screen.queryByText('Focus for the current week')).toBeNull();
+  });
+
+  it('reviews last week on the Progress tab, and nothing when it is empty', async () => {
+    const h = onboardedDb();
+    eat(h, shiftDate(weekStartOf(today), -3));
+    renderRouter(routes, { initialUrl: '/progress', wrapper: createWrapper(h).Wrapper });
+    expect(await screen.findByText('Last week')).toBeTruthy();
+    expect(screen.getByText('Log food on 3 days')).toBeTruthy();
+    screen.unmount();
+    renderRouter(routes, { initialUrl: '/progress', wrapper: createWrapper(onboardedDb()).Wrapper });
+    expect(await screen.findByText('This week')).toBeTruthy();
+    expect(screen.queryByText('Last week')).toBeNull();
+  });
+
+  it('points to the review on Today for the first two days of a week', async () => {
+    const h = onboardedDb();
+    const start = weekStartOf(today);
+    eat(h, shiftDate(start, -3));
+    const { Wrapper } = createWrapper(h);
+    const first = render(<WeekReviewPrompt today={shiftDate(start, 1)} />, { wrapper: Wrapper });
+    expect(await screen.findByText('This week: log food on 3 days')).toBeTruthy();
+    first.rerender(<WeekReviewPrompt today={shiftDate(start, 2)} />);
+    expect(screen.queryByText('Your week in review')).toBeNull();
+  });
+
+  it('shares an image or PDF only when asked, with weight only when turned on', async () => {
+    resetSharing();
+    resetFileSystem();
+    const h = onboardedDb();
+    const start = shiftDate(weekStartOf(today), -7);
+    eat(h, start);
+    h.repositories.body.logWeight({ weightKg: 79, measuredAt: eatenAtFor(shiftDate(start, 1)) });
+    renderRouter(routes, { initialUrl: `/reports/week?start=${start}`, wrapper: createWrapper(h).Wrapper });
+    fireEvent.press(await screen.findByRole('button', { name: 'Share report' }));
+    expect(screen.queryByText('Weight trend')).toBeNull();
+    expect(shareMock.shared).toEqual([]);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Share image' }));
+    await waitFor(() => expect(shareMock.shared).toEqual([{ uri: `file:///cache/reports/Thrumwell-weekly-report-${start}.png`, mimeType: 'image/png' }]));
+
+    fireEvent(screen.getByLabelText('Include weight trend'), 'valueChange', true);
+    expect(await screen.findByText('Weight trend')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Share PDF' }));
+    await waitFor(() => expect(shareMock.shared).toHaveLength(2));
+    expect(shareMock.html).toContain('Weight trend');
+    expect(shareMock.html).not.toContain('Ravi');
+    // Only the latest report is kept.
+    expect([...fsMock.files.keys()].filter((k) => k.startsWith('file:///cache'))).toEqual([`file:///cache/reports/Thrumwell-weekly-report-${start}.pdf`]);
+
+    shareMock.fail = true;
+    await waitFor(() => {
+      fireEvent.press(screen.getByRole('button', { name: 'Share image' })); // ignored until the last share is done
+      expect(screen.getByText(/Nothing was shared/)).toBeTruthy();
+    });
+  });
+
+  it('has nothing to share for an empty week', async () => {
+    const start = shiftDate(weekStartOf(today), -7);
+    renderRouter(routes, { initialUrl: `/reports/week?start=${start}`, wrapper: createWrapper(onboardedDb()).Wrapper });
+    expect(await screen.findByText('No food logged this week.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share report' })).toBeNull();
   });
 
   it('weekly: says when targets were not recorded yet', async () => {

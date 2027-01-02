@@ -14,6 +14,7 @@ import {
   deleteProfileEntry,
   getActiveDatabaseName,
   loadProfilesState,
+  isRecoveredName,
   RECOVERED_NAME_PREFIX,
   saveProfilesState,
   setActiveProfileEntry,
@@ -201,6 +202,10 @@ describe('account list recovery', () => {
     expect(s.profiles.map((p) => p.id)).toEqual(['default', 'abc', 'def']);
     expect(s.profiles.map((p) => p.dbName)).toEqual([DATABASE_NAME, 'thrumwell-abc.db', 'thrumwell-def.db']);
     expect(s.profiles[1]!.name.startsWith(RECOVERED_NAME_PREFIX)).toBe(true);
+    expect(isRecoveredName(s.profiles[1]!.name)).toBe(true);
+    // The name older versions wrote.
+    expect(isRecoveredName('Recovered account 1')).toBe(true);
+    expect(isRecoveredName('Ravi')).toBe(false);
     expect(s.activeId).toBe('default');
     // Saved, so the next launch reads the same list.
     expect(loadProfilesState().profiles).toHaveLength(3);

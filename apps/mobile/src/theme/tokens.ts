@@ -6,31 +6,39 @@
 import type { TextStyle, ViewStyle } from 'react-native';
 
 /**
- * Thrumwell has one light theme, "Fresh Botanical": ivory canvas, white cards,
- * forest-green actions and a semantic palette (sage/mint wellness, warm amber
- * energy, soft blue hydration/distance, lavender protein/recovery, muted coral
- * fat/heart, soft gold milestones). These hues are for surfaces and fills such
- * as bars, rings and dots; text and icons use `Ink`.
+ * Thrumwell has one light theme: warm off-white paper, pine-green actions, one
+ * deep green feature card per screen with lime on it, and one warm accent
+ * (`gold`) kept for streaks and milestones. Each kind of data has its own hue.
+ * Those hues are for fills such as bars, rings and dots; text and icons use `Ink`.
  */
 const palette = {
   background: '#F8F9F3',
   surface: '#FFFFFF',
-  surfaceMuted: '#EEF2E9',
-  text: '#202820',
-  textSecondary: '#596259',
-  textTertiary: '#666F65',
-  border: '#E8ECE4',
+  surfaceMuted: '#EAF0E4',
+  text: '#17291F',
+  textSecondary: '#516055',
+  textTertiary: '#5F6C62',
+  border: '#DCE3D8',
   /** Edge of something you can type in or press. */
-  borderStrong: '#CBD5C6',
-  accent: '#176B3A',
-  accentMuted: '#E3F1DC',
+  borderStrong: '#C4D5C5',
+  accent: '#183C2B',
+  accentMuted: '#DCE8D4',
   onAccent: '#FFFFFF',
+  /** The screen's one dark card, and what sits on it. */
+  feature: '#112D20',
+  featureRaised: '#183C2B',
+  featureLine: '#2E5940',
+  onFeature: '#FFFFFF',
+  onFeatureMuted: '#C4D5C5',
+  lime: '#DBF494',
+  /** Over a target, on the dark card. */
+  featureWarning: '#F2B27E',
   positive: '#1F7341',
   warning: '#D9963A',
   warningMuted: '#FBF0DC',
   negative: '#B03A2E',
   negativeMuted: '#FBE9E5',
-  overlay: 'rgba(32, 40, 32, 0.45)',
+  overlay: 'rgba(17, 45, 32, 0.44)',
   calories: '#E9A46B',
   caloriesMuted: '#FCEFE2',
   protein: '#A995D5',
@@ -49,10 +57,8 @@ const palette = {
   coralMuted: '#FCEBE6',
   activity: '#6FB27C',
   activityMuted: '#E6F2E4',
-  gold: '#E5B84F',
-  goldMuted: '#FAF2DA',
-  /** Background leaves; never carries meaning. */
-  leaf: '#E9F2E1',
+  gold: '#C8743F',
+  goldMuted: '#F8DFC9',
 } as const;
 
 export type ColorToken = keyof typeof palette;
@@ -78,18 +84,18 @@ export const Ink: Palette = {
   recovery: '#6A50A8',
   coral: '#A84630',
   activity: '#2F7440',
-  gold: '#7F5D10',
+  gold: '#8B421D',
 };
 
 /** What lifts a card off the page: white on ivory is nearly invisible without an edge and a soft shadow. */
 export const Card: ViewStyle = {
   borderWidth: 1,
   borderColor: palette.border,
-  boxShadow: '0px 1px 2px rgba(32, 40, 32, 0.03), 0px 6px 18px rgba(32, 40, 32, 0.05)',
+  boxShadow: '0px 1px 2px rgba(17, 45, 32, 0.03), 0px 2px 8px rgba(17, 45, 32, 0.03)',
 };
 
 /** A sheet rising over the page. */
-export const SheetShadow: ViewStyle = { boxShadow: '0px -8px 32px rgba(32, 40, 32, 0.12)' };
+export const SheetShadow: ViewStyle = { boxShadow: '0px -8px 32px rgba(17, 45, 32, 0.12)' };
 
 /**
  * What a tinted badge, tag or tile means: its pastel wash, and the token its
@@ -161,7 +167,7 @@ export const Typography: Record<TextVariant, TextStyle> = {
   title: { fontFamily: FontFamily.bold, fontSize: 32, lineHeight: 38, letterSpacing: -1 },
   display: { fontFamily: FontFamily.bold, fontSize: 40, lineHeight: 46, letterSpacing: -0.8 },
   h1: { fontFamily: FontFamily.bold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
-  h2: { fontFamily: FontFamily.semiBold, fontSize: 19, lineHeight: 25, letterSpacing: -0.3 },
+  h2: { fontFamily: FontFamily.bold, fontSize: 19, lineHeight: 25, letterSpacing: -0.3 },
   h3: { fontFamily: FontFamily.semiBold, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
   body: { fontFamily: FontFamily.medium, fontSize: 16, lineHeight: 24 },
   bodyStrong: { fontFamily: FontFamily.semiBold, fontSize: 16, lineHeight: 24 },

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
-import { Radius, TouchTarget, type ColorToken } from '@/theme/tokens';
+import { Border, Radius, TouchTarget, type ColorToken } from '@/theme/tokens';
 
 import { Icon, type IconName } from './icon';
 
@@ -11,6 +11,7 @@ export function IconButton({
   onPress,
   color = 'text',
   filled,
+  outlined,
 }: {
   icon: IconName;
   /** Required: icon-only controls need a spoken label. */
@@ -18,6 +19,8 @@ export function IconButton({
   onPress: () => void;
   color?: ColorToken;
   filled?: boolean;
+  /** White with a thin edge, for a button that stands alone on the page. */
+  outlined?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -28,7 +31,8 @@ export function IconButton({
       hitSlop={4}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: filled ? colors.surfaceMuted : 'transparent', opacity: pressed ? 0.6 : 1 },
+        outlined && { borderWidth: Border.width, borderColor: colors.border },
+        { backgroundColor: outlined ? colors.surface : filled ? colors.surfaceMuted : 'transparent', opacity: pressed ? 0.6 : 1 },
       ]}>
       <Icon name={icon} color={color} />
     </Pressable>
@@ -36,11 +40,5 @@ export function IconButton({
 }
 
 const styles = StyleSheet.create({
-  base: {
-    width: TouchTarget,
-    height: TouchTarget,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  base: { width: TouchTarget, height: TouchTarget, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

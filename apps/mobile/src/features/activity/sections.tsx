@@ -10,25 +10,23 @@ import { StyleSheet, View } from "react-native";
 import {
   ActivityHeatmap,
   BarChart,
+  LineChart,
   type HeatmapDay,
 } from "@/components/charts/charts";
 import {
   AppText,
-  Button,
+  BentoGrid,
   ErrorState,
   LoadingState,
   Reveal,
   SectionHeader,
-  StatRow,
-  Surface,
+  Tile,
 } from "@/components/ui";
 import { DateSelector } from "@/features/calendar/date-selector";
 import { MonthGrid } from "@/features/calendar/month-grid";
+import { LogTiles } from "@/features/food/components";
 import { dateLabel, shiftDate, todayLocal } from "@/features/food/format";
-import {
-  HealthStatusLine,
-  HealthTodayCard,
-} from "@/features/health/components";
+import { HealthTodayCard } from "@/features/health/components";
 import { shortDate, weekday } from "@/features/progress/format";
 import { useSettings } from "@/features/settings/use-settings";
 import {
@@ -50,6 +48,7 @@ import {
   useWorkoutsBetween,
   useWorkoutsOnDate,
 } from "@/features/workouts/queries";
+import { useTheme } from "@/theme/theme-provider";
 import { Space } from "@/theme/tokens";
 
 import { DistanceTrend, LastMove } from "./overview";
@@ -64,75 +63,93 @@ const Failed = () => (
   />
 );
 
-function LogButtons({ date }: { date: string }) {
+/** Ways to log a workout. Routines only make sense for today, where one is started. */
+function LogWorkout({
+  date,
+  routines = false,
+}: {
+  date: string;
+  routines?: boolean;
+}) {
   const log = (kind: "strength" | "cardio") =>
     router.push({ pathname: `/workout/${kind}`, params: { date } });
   return (
-    <View style={styles.actions}>
-      <View style={styles.flex}>
-        <Button
-          label="Log strength"
-          icon="dumbbell"
-          variant="secondary"
-          onPress={() => log("strength")}
-          fullWidth
-        />
-      </View>
-      <View style={styles.flex}>
-        <Button
-          label="Log cardio"
-          icon="run"
-          variant="secondary"
-          onPress={() => log("cardio")}
-          fullWidth
-        />
-      </View>
-    </View>
+    <LogTiles
+      actions={[
+        {
+          label: "Strength",
+          spoken: "Log strength",
+          icon: "dumbbell",
+          onPress: () => log("strength"),
+        },
+        {
+          label: "Cardio",
+          spoken: "Log cardio",
+          icon: "run",
+          onPress: () => log("cardio"),
+        },
+        ...(routines
+          ? [
+              {
+                label: "Routines",
+                icon: "clipboard-list-outline" as const,
+                onPress: () => router.push("/workout/routines"),
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
-/** Workouts, time and distance of a period, set straight on the page. */
+/** Steps, workouts, time and distance of a period. */
 function Totals({
+  steps,
+  stepsLabel,
   workouts,
   from,
   to,
 }: {
+  /** Null when no day has any. */
+  steps: number | null;
+  stepsLabel: string;
   workouts: readonly WorkoutSummary[];
   from: string;
   to: string;
 }) {
   const distance = useWorkoutDistance(from, to).data;
   return (
-    <StatRow
-      items={[
-        {
-          label: "Workouts",
-          value: String(workouts.length),
-          icon: "dumbbell",
-          color: "activity",
-        },
-        {
-          label: "Time",
-          value: formatDuration(
-            workouts.reduce((s, w) => s + (w.durationMin ?? 0), 0),
-          ),
-          icon: "timer-outline",
-          color: "activity",
-        },
-        {
-          label: "Distance",
-          value:
-            distance === undefined
-              ? "—"
-              : String(Math.round(distance * 10) / 10),
-          unit: "km",
-          icon: "map-marker-distance",
-          color: "distance",
-        },
-      ]}
-    />
+    <BentoGrid>
+      <Tile
+        label={stepsLabel}
+        icon="shoe-print"
+        value={steps === null ? "—" : steps.toLocaleString("en-US")}
+      />
+      <Tile label="Workouts" icon="pulse" value={String(workouts.length)} />
+      <Tile
+        label="Time"
+        icon="timer-outline"
+        value={formatDuration(
+          workouts.reduce((s, w) => s + (w.durationMin ?? 0), 0),
+        )}
+      />
+      <Tile
+        label="Distance"
+        icon="map-marker-distance"
+        value={
+          distance === undefined ? "—" : String(Math.round(distance * 10) / 10)
+        }
+        unit="km"
+      />
+    </BentoGrid>
   );
 }
+
+/** Null when no day has any, so a period without data doesn't read as zero steps. */
+const sumSteps = (days: readonly { steps: number | null }[] | undefined) =>
+  days?.some((d) => d.steps != null)
+    ? days.reduce((s, d) => s + (d.steps ?? 0), 0)
+    : null;
 
 const Estimates = () => (
   <AppText variant="caption">
@@ -155,7 +172,6 @@ export function TodaySection() {
   const listed = workouts.data.filter((w) => w.id !== last?.workoutId);
   return (
     <>
-      <HealthStatusLine />
       <Reveal index={0}>
         <HealthTodayCard date={today} />
       </Reveal>
@@ -167,31 +183,23 @@ export function TodaySection() {
           <LastMove moves={moves.data} today={today} onOpen={openWorkout} />
         </Reveal>
       ) : null}
-      <Reveal index={3}>
-        <SectionHeader
-          title={
-            !lastIsToday
-              ? "Today's workouts"
-              : listed.length > 0
-                ? "Also today"
-                : "Log a workout"
-          }
-        />
-        <View style={styles.section}>
+      {listed.length > 0 || !lastIsToday ? (
+        <Reveal index={3}>
+          <SectionHeader
+            title={lastIsToday ? "Also today" : "Today's workouts"}
+          />
           {listed.length > 0 ? (
             <WorkoutList workouts={listed} onOpen={openWorkout} />
-          ) : lastIsToday ? null : (
+          ) : (
             <AppText variant="bodySecondary">No workouts yet today.</AppText>
           )}
+        </Reveal>
+      ) : null}
+      <Reveal index={4}>
+        <SectionHeader title="Log a workout" />
+        <View style={styles.section}>
           <LiveWorkoutCard />
-          <LogButtons date={today} />
-          <Button
-            label="Routines"
-            icon="clipboard-list-outline"
-            variant="secondary"
-            onPress={() => router.push("/workout/routines")}
-            fullWidth
-          />
+          <LogWorkout date={today} routines />
           <Estimates />
         </View>
       </Reveal>
@@ -230,16 +238,23 @@ export function WeekSection() {
         <LoadingState />
       ) : (
         <>
-          <Totals workouts={workouts.data} from={from} to={to} />
+          <Totals
+            steps={sumSteps(activity.data)}
+            stepsLabel="Steps this week"
+            workouts={workouts.data}
+            from={from}
+            to={to}
+          />
           <View>
-            <SectionHeader title="Steps" />
+            <SectionHeader title="Daily steps" />
             {steps.some((s) => s.value > 0) ? (
-              <Surface style={styles.chart}>
+              <View style={styles.chart}>
                 <BarChart
                   data={steps}
                   color="activity"
                   unit="steps"
                   target={stepsGoal > 0 ? stepsGoal : null}
+                  highlightColor="accent"
                   highlight={
                     dates.includes(today) ? dates.indexOf(today) : undefined
                   }
@@ -251,7 +266,7 @@ export function WeekSection() {
                     steps.
                   </AppText>
                 ) : null}
-              </Surface>
+              </View>
             ) : (
               <AppText variant="bodySecondary">
                 No step data for this week.
@@ -282,7 +297,14 @@ export function WeekSection() {
 /** Rows of the month's list before "Show all". */
 const LISTED = 6;
 
+function datesBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = shiftDate(d, 1)) out.push(d);
+  return out;
+}
+
 export function MonthSection() {
+  const { colors } = useTheme();
   const today = todayLocal();
   const [month, setMonth] = useState(monthOf(today));
   const [picked, setPicked] = useState<string | null>(null);
@@ -290,6 +312,17 @@ export function MonthSection() {
   const { from, to } = monthRange(month);
   const workouts = useWorkoutsBetween(from, to);
   const moves = useRecentMoves().data;
+  const stepsGoal = useSettings().data?.dailyStepsGoal ?? 0;
+  const dates = useMemo(() => datesBetween(from, to), [from, to]);
+  const activity = useActivityRange(dates).data;
+  const stepped = (activity ?? [])
+    .filter((d) => d.steps != null && d.localDate <= today)
+    .map((d) => ({
+      label: shortDate(d.localDate),
+      detailLabel: shortDate(d.localDate),
+      date: d.localDate,
+      value: d.steps!,
+    }));
   const marked = useMemo(
     () => new Set((workouts.data ?? []).map((w) => w.localDate)),
     [workouts.data],
@@ -313,15 +346,27 @@ export function MonthSection() {
         <LoadingState />
       ) : (
         <>
-          <Surface style={styles.calendar}>
+          <View style={styles.section}>
             <MonthGrid
               month={month}
               value={picked}
               marks={{ days: marked, color: "activity", label: "has workouts" }}
               onPick={(d) => setPicked(d === picked ? null : d)}
             />
-          </Surface>
-          <Totals workouts={workouts.data} from={from} to={to} />
+            <View style={styles.legend}>
+              <View
+                style={[styles.dot, { backgroundColor: colors.activity }]}
+              />
+              <AppText variant="bodySecondary">Workout logged</AppText>
+            </View>
+          </View>
+          <Totals
+            steps={sumSteps(activity)}
+            stepsLabel="Monthly steps"
+            workouts={workouts.data}
+            from={from}
+            to={to}
+          />
           <View>
             <SectionHeader
               title={picked ? dateLabel(picked, today) : "Workouts"}
@@ -348,9 +393,27 @@ export function MonthSection() {
                     : `No workouts in ${monthLabel(month)}.`}
                 </AppText>
               )}
-              {picked ? <LogButtons date={picked} /> : null}
+              {picked ? <LogWorkout date={picked} /> : null}
             </View>
           </View>
+          {/* Two days make a line, not a trend. */}
+          {stepped.length > 2 ? (
+            <View>
+              <SectionHeader title="Step trend" />
+              <LineChart
+                data={stepped}
+                unit="steps"
+                target={stepsGoal > 0 ? stepsGoal : null}
+                accessibilityLabel={`Daily steps in ${monthLabel(month)}: ${stepped.map((p) => `${p.detailLabel} ${p.value}`).join(", ")}`}
+              />
+              {stepsGoal > 0 ? (
+                <AppText variant="caption">
+                  Dashed line: your goal of {stepsGoal.toLocaleString("en-US")}{" "}
+                  steps.
+                </AppText>
+              ) : null}
+            </View>
+          ) : null}
           <Trends today={today} moves={moves ?? null} />
         </>
       )}
@@ -422,31 +485,30 @@ function Trends({
       {chart.some((c) => c.value > 0) ? (
         <View>
           <SectionHeader title={`Last ${WEEKS} weeks`} />
-          <Surface style={styles.chart}>
+          <View style={styles.chart}>
             <AppText variant="bodySecondary">Workout minutes a week</AppText>
             <BarChart
               data={chart}
               unit="min"
+              highlightColor="accent"
               highlight={chart.length - 1}
               accessibilityLabel={`Workout minutes for the last ${WEEKS} weeks: ${chart.map((c) => c.value).join(", ")}`}
             />
             <AppText variant="caption">
               Workouts without a duration aren’t counted here.
             </AppText>
-          </Surface>
+          </View>
         </View>
       ) : null}
       {heat.some((d) => d.level > 0) ? (
         <View>
           <SectionHeader title={`Last ${HEATMAP_WEEKS} weeks`} />
-          <Surface>
-            <ActivityHeatmap
-              days={heat}
-              startsOn={startsOn}
-              today={today}
-              accessibilityLabel={`Activity consistency over the last ${HEATMAP_WEEKS} weeks`}
-            />
-          </Surface>
+          <ActivityHeatmap
+            days={heat}
+            startsOn={startsOn}
+            today={today}
+            accessibilityLabel={`Activity consistency over the last ${HEATMAP_WEEKS} weeks`}
+          />
         </View>
       ) : null}
     </>
@@ -454,9 +516,8 @@ function Trends({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  actions: { flexDirection: "row", gap: Space.md },
   section: { gap: Space.lg },
   chart: { gap: Space.md },
-  calendar: { paddingHorizontal: Space.sm },
+  legend: { flexDirection: "row", alignItems: "center", gap: Space.sm },
+  dot: { width: 8, height: 8, borderRadius: 4 },
 });

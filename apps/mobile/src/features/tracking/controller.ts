@@ -2,11 +2,12 @@
  * Start/stop live tracking. GPS runs as a location foreground service (with
  * a persistent notification) so it keeps going with the screen off; that
  * only needs "while in use" location permission, never background location.
- * The step sensor can't run in the background, so it's driven by the UI.
+ * That service also keeps the step counter reporting (see services/step-counter).
  */
 import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
 
+import { readStepTotal, stopStepCounter } from '@/services/step-counter';
 import { Colors } from '@/theme/tokens';
 
 import { ensureLiveNotificationPermission, hideLiveNotification, showLiveNotification } from './live-notification';
@@ -80,6 +81,8 @@ export async function startTracking(profileId: string, kind: TrackKind, now = Da
     await hideLiveNotification();
     throw new TrackingError('start_failed', e instanceof Error ? e.message : 'Couldn’t start GPS tracking.');
   }
+  // Start it now, so the first reading is there by the first GPS fix.
+  readStepTotal();
   await showLiveNotification(session, now, true);
   return session;
 }
@@ -95,6 +98,7 @@ export async function isRecording(): Promise<boolean> {
 
 /** Stop GPS and the live notification. The session file is left for the caller to save or discard. */
 export async function stopTracking(): Promise<void> {
+  stopStepCounter();
   await hideLiveNotification();
   try {
     if (await Location.hasStartedLocationUpdatesAsync(LIVE_TRACK_TASK)) {

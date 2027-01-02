@@ -8,7 +8,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { AppText } from '@/components/ui/text';
 import { useOnboarded } from '@/features/profile/queries';
 import { useTheme } from '@/theme/theme-provider';
-import { MaxContentWidth, Space } from '@/theme/tokens';
+import { MaxContentWidth, Space, TouchTarget } from '@/theme/tokens';
 
 /**
  * Page wrapper: theme background, safe-area top, centered max-width column.
@@ -115,6 +115,13 @@ const styles = StyleSheet.create({
     paddingTop: Space.sm,
     gap: Space.xxxl,
   },
-  header: { flexDirection: 'row', alignItems: 'flex-end', gap: Space.md, paddingTop: Space.md },
+  // As tall with a button as without, so the title stays put when switching tabs.
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.md,
+    paddingTop: Space.md,
+    minHeight: TouchTarget + Space.md,
+  },
   headerText: { flex: 1, gap: Space.xs },
 });

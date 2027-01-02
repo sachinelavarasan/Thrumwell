@@ -5,16 +5,19 @@ import * as Notifications from 'expo-notifications';
 import { Pedometer } from 'expo-sensors';
 
 import { useOptionalProfiles } from '@/database/profiles-context';
+import { countsInBackground, readStepTotal } from '@/services/step-counter';
 
 import { discardTracking, isRecording, startTracking, stopTracking } from './controller';
 import { hideLiveNotification, isLiveTrackingNotification, showLiveNotification } from './live-notification';
 import {
   clearSession,
+  countSteps,
   gpsLost as isGpsLost,
   movingMs,
   pause,
   readSession,
   resume,
+  stepsAreLive,
   updateSession,
   type LiveSession,
   type TrackKind,
@@ -28,8 +31,10 @@ export interface FinishedSession {
   endedAt: number;
   movingMs: number;
   distanceM: number;
-  /** Steps counted by the phone's step sensor while the app was open. */
+  /** Steps counted by the phone's step sensor. */
   sensorSteps: number;
+  /** They include steps taken with the screen off, not only while the app was open. */
+  screenOffSteps: boolean;
   /** GPS route, one segment per stretch between pauses. */
   route: TrackPoint[][];
 }
@@ -60,9 +65,9 @@ export interface LiveTrackingValue {
 const LiveTrackingContext = createContext<LiveTrackingValue | null>(null);
 
 /**
- * Keeps the live session in step with its file, and runs the step sensor
- * while a session is active and the app is in the foreground (the sensor
- * doesn't deliver in the background).
+ * Keeps the live session in step with its file. Installs without the
+ * background step counter run the older sensor here instead, which only
+ * counts while the app is in the foreground.
  */
 export function LiveTrackingProvider({ children }: { children: ReactNode }) {
   const profiles = useOptionalProfiles();
@@ -77,7 +82,13 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
   const endingRef = useRef(false);
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
 
-  const refresh = useCallback(() => setStored(readSession()), []);
+  // GPS is known to be running. Not assumed on reopening: after Android stopped the app, steps
+  // taken since then would otherwise be added to a session that had already ended.
+  const confirmedRef = useRef(false);
+
+  const refresh = useCallback(() => {
+    setStored(confirmedRef.current ? updateSession((s) => countSteps(s, readStepTotal())) : readSession());
+  }, []);
 
   useEffect(() => {
     fixListeners.add(refresh);
@@ -108,6 +119,7 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
     void isRecording().then((r) => {
       if (!alive) return;
       setRecording(r);
+      confirmedRef.current = r;
       // Android stopped the app mid-session: don't leave a frozen counter in the shade.
       if (!r) void hideLiveNotification();
     });
@@ -126,7 +138,8 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(t);
   }, [mine?.startedAt, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const counting = !!mine && mine.status === 'active' && recording && appActive;
+  const active = !!mine && mine.status === 'active' && recording;
+  const counting = active && appActive && !countsInBackground;
 
   // No fixes means the GPS task doesn't run, so the notification wouldn't change by itself:
   // update it here when the signal goes (and when it comes back).
@@ -164,6 +177,7 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
     async (kind: TrackKind) => {
       const s = await startTracking(profileId, kind);
       endingRef.current = false;
+      confirmedRef.current = true;
       setRecording(true);
       setNow(Date.now());
       setStored(s);
@@ -173,13 +187,13 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
 
   // The step-sensor effect's cleanup commits the current segment when counting stops.
   const pauseNow = useCallback(() => {
-    const next = updateSession((s) => pause(s, Date.now()));
+    const next = updateSession((s) => pause(confirmedRef.current ? countSteps(s, readStepTotal()) : s, Date.now()));
     setStored(next);
     if (next) void showLiveNotification(next, Date.now(), true);
   }, []);
 
   const resumeNow = useCallback(() => {
-    const next = updateSession((s) => resume(s, Date.now()));
+    const next = updateSession((s) => countSteps(resume(s, Date.now()), readStepTotal()));
     setStored(next);
     if (next) void showLiveNotification(next, Date.now(), true);
   }, []);
@@ -187,6 +201,8 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
   const finish = useCallback(async (): Promise<FinishedSession | null> => {
     endingRef.current = true;
     const live = segmentRef.current;
+    if (confirmedRef.current) updateSession((s) => countSteps(s, readStepTotal()));
+    confirmedRef.current = false;
     await stopTracking();
     setRecording(false);
     const s = readSession();
@@ -200,12 +216,14 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
       movingMs: movingMs(s, endedAt),
       distanceM: s.distanceM,
       sensorSteps: s.steps + live,
+      screenOffSteps: stepsAreLive(s),
       route: s.route ?? [],
     };
   }, [recording]);
 
   const discard = useCallback(async () => {
     endingRef.current = true;
+    confirmedRef.current = false;
     await discardTracking();
     setStored(null);
   }, []);
@@ -221,7 +239,7 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
       otherAccountSession: !!stored && !mine,
       interrupted: !!mine && !recording,
       steps: (mine?.steps ?? 0) + segment,
-      countingSteps: counting,
+      countingSteps: countsInBackground ? active : counting,
       gpsLost: lost,
       now,
       start,
@@ -231,7 +249,7 @@ export function LiveTrackingProvider({ children }: { children: ReactNode }) {
       discard,
       clear,
     }),
-    [mine, stored, recording, segment, counting, lost, now, start, pauseNow, resumeNow, finish, discard, clear],
+    [mine, stored, recording, segment, active, counting, lost, now, start, pauseNow, resumeNow, finish, discard, clear],
   );
 
   return <LiveTrackingContext value={value}>{children}</LiveTrackingContext>;

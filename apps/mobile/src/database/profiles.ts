@@ -34,7 +34,10 @@ export interface ProfilesState {
 const REGISTRY_FILE = 'profiles.json';
 export const DEFAULT_PROFILE_ID = 'default';
 const PHOTO_DIR = 'meal-photos';
-export const RECOVERED_NAME_PREFIX = 'Recovered account';
+export const RECOVERED_NAME_PREFIX = 'Recovered profile';
+
+/** Still a placeholder name? Older versions wrote "Recovered account 1". */
+export const isRecoveredName = (name: string) => /^Recovered (profile|account)\b/.test(name);
 const ACCOUNT_DB_RE = /^thrumwell-([A-Za-z0-9-]+)\.db$/;
 
 /** Each account keeps its meal photos in its own folder under documents. */

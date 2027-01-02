@@ -229,7 +229,7 @@ describe('live walk/run tracking', () => {
 
   it('opens the tracking screen from the live notification', async () => {
     mount('/(tabs)/activity');
-    await screen.findByText(/^Ready for a /);
+    await screen.findByRole('button', { name: 'Start run' });
     act(() => {
       for (const l of notif.responseListeners) l({ notification: { request: { content: { data: { kind: 'live-tracking' } } } } });
     });

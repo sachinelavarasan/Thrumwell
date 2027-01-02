@@ -39,8 +39,17 @@ export interface LiveSession {
   lastSeenAt?: number | null;
   /** When the session was last resumed (GPS gets a fresh grace period). */
   resumedAt?: number | null;
-  /** Steps from finished step-sensor segments (the sensor only runs while the app is open). */
+  /**
+   * Steps so far. With the background step counter this is always current;
+   * without it, only finished segments counted while the app was open.
+   */
   steps: number;
+  /**
+   * The step counter's reading when `steps` was last brought up to date; null
+   * after a pause, so steps taken during it aren't counted. Missing when the
+   * background step counter isn't in use.
+   */
+  stepBase?: number | null;
   /**
    * Accepted GPS points for the route map, one segment per stretch of moving:
    * a pause (or a restart after Android stopped the app) begins a new one, so
@@ -137,9 +146,27 @@ export function addFixes(s: LiveSession, fixes: readonly LocationFix[]): LiveSes
   return { ...s, distanceM, last, fixes: count, lastSeenAt, ...(route ? { route } : {}) };
 }
 
+/** Add the steps taken since the last reading. `total` is the phone's own running count since it was switched on. */
+export function countSteps(s: LiveSession, total: number | null): LiveSession {
+  if (s.status !== 'active' || total == null || total === s.stepBase) return s;
+  // First reading, first after a pause, or the phone restarted: nothing to compare with yet.
+  const taken = s.stepBase == null || total < s.stepBase ? 0 : total - s.stepBase;
+  return { ...s, steps: s.steps + taken, stepBase: total };
+}
+
+/** Steps are being counted with the screen off too, so the number is safe to show anywhere. */
+export const stepsAreLive = (s: LiveSession) => s.stepBase !== undefined;
+
 export function pause(s: LiveSession, now: number, liveSteps = 0): LiveSession {
   if (s.status !== 'active') return s;
-  return { ...s, status: 'paused', pausedAt: now, last: null, steps: s.steps + liveSteps };
+  return {
+    ...s,
+    status: 'paused',
+    pausedAt: now,
+    last: null,
+    steps: s.steps + liveSteps,
+    ...(stepsAreLive(s) ? { stepBase: null } : {}),
+  };
 }
 
 export function resume(s: LiveSession, now: number): LiveSession {

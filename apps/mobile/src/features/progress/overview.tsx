@@ -2,9 +2,9 @@ import { MEASUREMENT_SITES, type BodyMeasurement, type WeightUnit } from '@thrum
 import { weightFromKg, type DayData, type Insight, type InsightKind } from '@thrumwell/nutrition-core';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, GrowBar, IconBadge, ProgressBar, SectionHeader, Shelf, Surface, Tile, type IconName } from '@/components/ui';
+import { AppText, GrowBar, IconBadge, ProgressBar, SectionHeader, Surface, type IconName } from '@/components/ui';
 import { useTheme } from '@/theme/theme-provider';
-import { Space, type ColorToken } from '@/theme/tokens';
+import { Border, Space, type ColorToken } from '@/theme/tokens';
 
 import { percent, weekday } from './format';
 
@@ -86,8 +86,13 @@ export function InsightCard({ insight, proteinTargetG }: { insight: Insight; pro
     { label: t.b, ...insight.b, showDays: comparesDays },
   ];
   return (
-    <Surface muted style={styles.card}>
-      <AppText variant="h3">{t.title}</AppText>
+    <Surface style={styles.card}>
+      <View style={styles.row}>
+        <IconBadge icon="creation" tone="accent" size={40} />
+        <AppText variant="h3" style={styles.flex}>
+          {t.title}
+        </AppText>
+      </View>
       {sides.map((s) => (
         <View key={s.label} style={styles.tight}>
           <View style={styles.between}>
@@ -221,17 +226,28 @@ export interface Milestone {
   label: string;
 }
 
-/** Things the user has actually done; hidden until there is one. */
+/** Things the user has actually done, in the app's one warm colour; hidden until there is one. */
 export function Milestones({ items }: { items: readonly Milestone[] }) {
+  const { colors } = useTheme();
   if (items.length === 0) return null;
   return (
     <View>
       <SectionHeader title="Milestones" />
-      <Shelf>
-        {items.map((m) => (
-          <Tile key={m.label} icon={m.icon} tone="gold" value={m.value} label={m.label} />
-        ))}
-      </Shelf>
+      {items.map((m, i) => (
+        <View
+          key={m.label}
+          accessible
+          accessibilityLabel={`${m.label}: ${m.value}`}
+          style={[styles.milestone, i > 0 && { borderTopWidth: Border.width, borderTopColor: colors.border }]}>
+          <IconBadge icon={m.icon} tone="gold" size={40} />
+          <AppText variant="bodyStrong" style={styles.flex}>
+            {m.label}
+          </AppText>
+          <AppText variant="h2" color="gold" numeric>
+            {m.value}
+          </AppText>
+        </View>
+      ))}
     </View>
   );
 }
@@ -240,6 +256,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { gap: Space.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  milestone: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.md },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Space.sm },
   tight: { gap: Space.sm },
   week: { flexDirection: 'row' },

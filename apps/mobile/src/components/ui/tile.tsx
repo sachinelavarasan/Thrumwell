@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
-import { Radius, Space, Tones, type Tone } from '@/theme/tokens';
+import { FontFamily, Radius, Space, Tones, type Tone } from '@/theme/tokens';
 
 import { Icon, type IconName } from './icon';
-import { IconBadge } from './icon-badge';
 import { PressableScale } from './motion';
 import { AppText } from './text';
 
@@ -56,27 +55,27 @@ export function Tile({
   ];
   const content = (
     <>
-      {icon ? (
-        tinted ? (
-          <View style={styles.bareIcon}>
-            <Icon name={icon} size={24} color={t.ink} />
-          </View>
-        ) : (
-          <IconBadge icon={icon} tone={tone} size={ICON} />
-        )
-      ) : null}
-      <View style={styles.text}>
-        {value === undefined ? null : (
-          <View style={styles.value}>
-            <AppText variant="metric" numeric numberOfLines={1} adjustsFontSizeToFit style={styles.figure}>
-              {value}
-            </AppText>
-            {unit ? <AppText variant="caption">{unit}</AppText> : null}
-          </View>
-        )}
-        <AppText variant={value === undefined ? 'h3' : 'bodySecondary'}>{label}</AppText>
-        {caption ? <AppText variant="caption">{caption}</AppText> : null}
+      <View style={value === undefined ? styles.way : styles.head}>
+        {icon ? <Icon name={icon} size={20} color={tone === 'gold' || tinted ? t.ink : 'textSecondary'} /> : null}
+        <AppText
+          variant={value === undefined ? 'bodyStrong' : 'bodySecondary'}
+          style={value !== undefined && styles.label}>
+          {label}
+        </AppText>
       </View>
+      {value === undefined && !caption ? null : (
+        <View>
+          {value === undefined ? null : (
+            <View style={styles.value}>
+              <AppText variant="metric" numeric numberOfLines={1} adjustsFontSizeToFit style={styles.figure}>
+                {value}
+              </AppText>
+              {unit ? <AppText variant="bodySecondary">{unit}</AppText> : null}
+            </View>
+          )}
+          {caption ? <AppText variant="bodySecondary">{caption}</AppText> : null}
+        </View>
+      )}
       {children}
     </>
   );
@@ -102,13 +101,14 @@ export function Tile({
   );
 }
 
-const ICON = 40;
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  tile: { flexGrow: 1, borderRadius: Radius.lg, padding: Space.lg, gap: Space.lg, justifyContent: 'space-between' },
-  bareIcon: { height: ICON, justifyContent: 'center' },
-  text: { gap: 2 },
+  tile: { flexGrow: 1, borderRadius: Radius.lg, padding: Space.lg, gap: Space.sm },
+  // Only a way in: the name gets the tile's full width.
+  way: { gap: Space.sm },
+  head: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  // Fills the row: sized to its own text, Android can round down and drop the last word.
+  label: { flex: 1, fontFamily: FontFamily.semiBold },
   value: { flexDirection: 'row', alignItems: 'baseline', gap: Space.xs },
   figure: { flexShrink: 1 },
 });

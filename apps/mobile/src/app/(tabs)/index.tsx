@@ -4,22 +4,31 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer } from '@/components/layout/screen';
-import { AppText, BentoGrid, ErrorState, IconButton, LoadingState, OfflineBanner, Reveal, SectionHeader } from '@/components/ui';
+import {
+  AppText,
+  BentoGrid,
+  ErrorState,
+  IconButton,
+  LoadingState,
+  LogoTile,
+  OfflineBanner,
+  Reveal,
+  SectionHeader,
+} from '@/components/ui';
 import { DayPicker } from '@/features/calendar/day-picker';
+import { LogTiles, MacroBars } from '@/features/food/components';
 import { diaryOn, todayLocal } from '@/features/food/format';
 import { useDay, useLoggingStreak, useTemplates } from '@/features/food/queries';
 import { useDayGoal } from '@/features/goals/day-targets';
 import { useProfile } from '@/features/profile/queries';
+import { WeekReviewPrompt } from '@/features/progress/week-review';
 import { useSettings } from '@/features/settings/use-settings';
 import {
   CalorieHero,
-  greeting,
-  MacrosCard,
   MealsSummary,
-  QuickActions,
   StepsTile,
   StreakChip,
-  UpNextCard,
+  UpNext,
   WaterTile,
   WeightTile,
   WorkoutList,
@@ -37,7 +46,7 @@ import {
 import { nextMealToLog, suggestMeals } from '@/features/today/suggestions';
 import { GLASS_ML } from '@/features/today/water';
 import { useWorkoutsOnDate } from '@/features/workouts/queries';
-import { Space } from '@/theme/tokens';
+import { FontFamily, Space } from '@/theme/tokens';
 
 export default function TodayScreen() {
   const today = todayLocal();
@@ -60,7 +69,7 @@ export default function TodayScreen() {
   const removeWater = useRemoveLastWater();
 
   const name = profile.data?.name.trim() ?? '';
-  const hello = greeting(new Date().getHours());
+  const hello = name ? `Hello, ${name}` : 'Hello';
 
   const openDiary = () => router.navigate(diaryOn(date));
   const logWeight = () => router.push('/weight/log');
@@ -90,14 +99,25 @@ export default function TodayScreen() {
 
   const mealParams = { date, ...(nextMeal ? { meal: nextMeal } : {}) };
   const quickActions = (
-    <QuickActions
-      actions={[
-        { label: 'Snap meal', icon: 'camera-outline', onPress: () => router.push({ pathname: '/analyze', params: mealParams }) },
-        { label: 'Barcode', icon: 'barcode-scan', onPress: () => router.push({ pathname: '/analyze/barcode', params: mealParams }) },
-        { label: 'Quick add', icon: 'plus', onPress: () => router.push({ pathname: '/food/add', params: mealParams }) },
-        { label: 'Weigh in', icon: 'scale-bathroom', onPress: logWeight },
-      ]}
-    />
+    <View>
+      <SectionHeader title="Quick log" />
+      <LogTiles
+        actions={[
+          {
+            label: 'Snap meal',
+            icon: 'camera-outline',
+            onPress: () => router.push({ pathname: '/analyze', params: mealParams }),
+          },
+          {
+            label: 'Barcode',
+            icon: 'barcode-scan',
+            onPress: () => router.push({ pathname: '/analyze/barcode', params: mealParams }),
+          },
+          { label: 'Search', icon: 'magnify', onPress: () => router.push({ pathname: '/food/add', params: mealParams }) },
+          { label: 'Weigh in', icon: 'scale-bathroom', onPress: logWeight },
+        ]}
+      />
+    </View>
   );
 
   // Not tied to the day on screen, so it is still there when that day can't be read.
@@ -120,17 +140,26 @@ export default function TodayScreen() {
     <ScreenContainer>
       <View style={styles.header}>
         <View style={styles.headerRow}>
-          <View style={styles.hello} accessible accessibilityRole="header" accessibilityLabel={name ? `${hello}, ${name}` : hello}>
-            {name ? <AppText variant="body">{hello},</AppText> : null}
-            <AppText variant="h1" numberOfLines={1}>
-              {name || hello}
-            </AppText>
-          </View>
-          <IconButton icon="bell-outline" label="Reminders" onPress={() => router.push('/settings/reminders')} />
+          <LogoTile />
+          <AppText variant="h2" style={styles.wordmark}>
+            thrumwell
+          </AppText>
+          <IconButton icon="bell-outline" label="Reminders" outlined onPress={() => router.push('/settings/reminders')} />
         </View>
+        <AppText variant="title" accessibilityRole="header" accessibilityLabel={hello} numberOfLines={2}>
+          {hello}
+          <AppText variant="title" color="activity">
+            .
+          </AppText>
+        </AppText>
+        <DayPicker
+          date={date}
+          today={today}
+          onChange={setDate}
+          trailing={streak.data ? <StreakChip streak={streak.data} /> : null}
+        />
       </View>
       <OfflineBanner />
-      <DayPicker date={date} today={today} onChange={setDate} trailing={streak.data ? <StreakChip streak={streak.data} /> : null} />
 
       {day.isError || activity.isError ? (
         <>
@@ -148,15 +177,18 @@ export default function TodayScreen() {
 
           {goal.data ? (
             <Reveal index={1}>
-              <MacrosCard totals={day.data!.totals} goal={goal.data} />
+              <SectionHeader title="Macros" />
+              <MacroBars totals={day.data!.totals} goal={goal.data} />
             </Reveal>
           ) : null}
 
           <Reveal index={1}>{quickActions}</Reveal>
 
+          {isToday ? <WeekReviewPrompt today={today} /> : null}
+
           {nextMeal && suggestions.length > 0 ? (
             <Reveal index={2}>
-              <UpNextCard
+              <UpNext
                 mealType={nextMeal}
                 suggestions={suggestions}
                 onOpen={(templateId) =>
@@ -177,6 +209,7 @@ export default function TodayScreen() {
           </Reveal>
 
           <Reveal index={4}>
+            <SectionHeader title={isToday ? 'Daily essentials' : 'That day'} />
             <BentoGrid>
               {water.data !== undefined && settings.data ? (
                 <WaterTile
@@ -196,7 +229,12 @@ export default function TodayScreen() {
               ) : null}
               {weightTile}
               {workouts.data && dayWorkouts.length < 2 ? (
-                <WorkoutTile workout={dayWorkouts[0] ?? null} activeKcal={activity.data!.activeKcal} onOpen={openWorkout} />
+                <WorkoutTile
+                  workout={dayWorkouts[0] ?? null}
+                  activeKcal={activity.data!.activeKcal}
+                  onOpen={openWorkout}
+                  onLog={() => router.push({ pathname: '/workout/new', params: { date } })}
+                />
               ) : null}
             </BentoGrid>
           </Reveal>
@@ -218,7 +256,7 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: Space.sm, paddingTop: Space.md },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
-  hello: { flex: 1 },
+  header: { gap: Space.md, paddingTop: Space.sm },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  wordmark: { flex: 1, fontFamily: FontFamily.bold },
 });

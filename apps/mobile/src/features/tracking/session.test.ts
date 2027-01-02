@@ -4,6 +4,7 @@ import { fsMock, resetFileSystem } from '@/test/mocks/expo-file-system';
 
 import { liveNotificationContent } from './live-notification';
 import {
+  countSteps,
   addFixes,
   clearSession,
   formatClock,
@@ -171,6 +172,42 @@ describe('time, pace and intensity', () => {
     expect(intensityFor('run', 6)).toBe('light');
     expect(intensityFor('run', 9)).toBe('moderate');
     expect(intensityFor('run', 12)).toBe('vigorous');
+  });
+});
+
+describe('steps from the background step counter', () => {
+  const T = T0 + 90_000;
+
+  it('counts from the first reading, not from when the phone was switched on', () => {
+    let s = countSteps(newSession('p', 'walk', T0), 5000);
+    expect(s).toMatchObject({ steps: 0, stepBase: 5000 });
+    s = countSteps(s, 6240);
+    expect(s.steps).toBe(1240);
+    // Nothing new: the same object, so the file isn't rewritten.
+    expect(countSteps(s, 6240)).toBe(s);
+    expect(countSteps(s, null)).toBe(s);
+  });
+
+  it('leaves out steps taken during a pause', () => {
+    let s = countSteps(countSteps(newSession('p', 'walk', T0), 100), 300);
+    s = pause(s, T);
+    expect(countSteps(s, 450)).toBe(s);
+    s = countSteps(resume(s, T + 1000), 500);
+    expect(s.steps).toBe(200);
+    expect(countSteps(s, 560).steps).toBe(260);
+  });
+
+  it('survives the phone restarting its count', () => {
+    const s = countSteps(countSteps(newSession('p', 'walk', T0), 9000), 9100);
+    expect(countSteps(countSteps(s, 3), 13).steps).toBe(110);
+  });
+
+  it('shows steps in the notification only when they keep counting with the screen off', () => {
+    const s = newSession('p', 'walk', T0);
+    expect(liveNotificationContent({ ...s, steps: 80 }, T).title).toBe('Walk · 0.00 km');
+    const live = countSteps(countSteps(s, 100), 2030);
+    expect(liveNotificationContent(live, T).title).toBe('Walk · 0.00 km · 1,930 steps');
+    expect(liveNotificationContent(pause(live, T), T).title).toBe('Walk · 0.00 km · 1,930 steps');
   });
 });
 

@@ -1,5 +1,5 @@
-import type { BodyweightEntry, DaySummary, Goal, LoggingStreak, MealType, WeightUnit, WorkoutSummary } from '@thrumwell/db';
-import { weightFromKg, type CalorieBalance, type DayKind, type Macros, type WeightChange } from '@thrumwell/nutrition-core';
+import type { BodyweightEntry, DaySummary, LoggingStreak, MealType, WeightUnit, WorkoutSummary } from '@thrumwell/db';
+import { weightFromKg, type CalorieBalance, type DayKind, type WeightChange } from '@thrumwell/nutrition-core';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 
@@ -7,14 +7,13 @@ import { dayOffsets } from '@/components/charts/charts';
 import {
   AnimatedNumber,
   AppText,
-  BentoGrid,
-  FadeFill,
+  FeatureCard,
   Icon,
-  IconBadge,
   IconButton,
   NutritionRing,
   PressableScale,
   ProgressBar,
+  SectionHeader,
   Surface,
   Tag,
   type IconName,
@@ -28,20 +27,12 @@ import { layoutRoute } from '@/features/tracking/route-geometry';
 import { isTrackedWorkout, workoutSubtitle, workoutTitle } from '@/features/workouts/format';
 import { useWorkoutRoute } from '@/features/workouts/queries';
 import { useTheme } from '@/theme/theme-provider';
-import { Radius, Space, TouchTarget, type ColorToken } from '@/theme/tokens';
+import { Border, FontFamily, Radius, Space, TouchTarget } from '@/theme/tokens';
 
-import { Leaves } from './leaves';
 import type { MealSuggestion } from './suggestions';
-import { formatLitres, GLASS_ML, waterGlasses } from './water';
+import { GLASS_ML } from './water';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
-
-export function greeting(hour: number): string {
-  if (hour < 5) return 'Good evening';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
 
 // ───────────────────────────── header ─────────────────────────────
 
@@ -61,38 +52,35 @@ export function StreakChip({ streak }: { streak: LoggingStreak }) {
 
 // ───────────────────────────── calories ─────────────────────────────
 
-function BalanceStat({
-  icon,
-  label,
-  value,
-  hint,
-  color,
-}: {
-  icon: IconName;
-  label: string;
-  value: string;
-  hint?: string;
-  color: ColorToken;
-}) {
+function BalanceStat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}${hint ? `, ${hint}` : ''}`}>
-      <Icon name={icon} size={22} color={color} />
-      <AppText variant="metric" numeric numberOfLines={1} adjustsFontSizeToFit>
+      <AppText variant="h2" color="onFeature" numeric numberOfLines={1} adjustsFontSizeToFit style={styles.statValue}>
         {value}
       </AppText>
-      <AppText variant="caption" align="center">
+      <AppText variant="bodySecondary" color="onFeatureMuted" align="center">
         {label}
-        {hint ? ` (${hint})` : ''}
       </AppText>
+      {hint ? (
+        <AppText variant="caption" color="onFeatureMuted" align="center">
+          {hint}
+        </AppText>
+      ) : null}
     </View>
   );
 }
 
-const RING = 208;
+const RING = 200;
 /** The ring doesn't grow with the text size, so the words inside it only grow this far. */
-const RING_TEXT = 1.2;
+const RING_TEXT = 1.1;
 
-/** The day's headline, set straight on the page: what is left, and what makes it up. */
+const TARGET_LABEL: Record<DayKind | 'daily', string> = {
+  daily: 'Daily target',
+  workout: 'Workout day target',
+  rest: 'Rest day target',
+};
+
+/** The day's headline and the screen's one dark card: what is left, and what makes it up. */
 export function CalorieHero({
   balance,
   dayKind = null,
@@ -107,19 +95,39 @@ export function CalorieHero({
   const hasTarget = balance.target > 0;
   const over = hasTarget && balance.remaining < 0;
   const pct = hasTarget ? Math.round((balance.eaten / balance.target) * 100) : 0;
-  const tone = over ? 'warning' : 'text';
+  const tone = over ? 'featureWarning' : 'lime';
+  const rule = { backgroundColor: colors.featureLine };
 
   return (
-    <View style={styles.hero}>
-      <View style={styles.ring}>
-        <Leaves />
+    <FeatureCard>
+      <View style={styles.heroHead}>
+        <View style={styles.inline}>
+          <Icon name="fire" size={20} color="onFeature" />
+          <AppText variant="h3" color="onFeature">
+            Calorie balance
+          </AppText>
+        </View>
+        {hasTarget ? (
+          <View style={[styles.heroTag, { backgroundColor: colors.featureRaised, borderColor: colors.featureLine }]}>
+            <AppText variant="caption" color="lime" style={styles.strong}>
+              {TARGET_LABEL[dayKind ?? 'daily']}
+            </AppText>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.center}>
         <NutritionRing
           value={balance.eaten}
           target={balance.target}
-          color={over ? 'warning' : 'accent'}
+          color={tone}
+          track="featureLine"
+          endDot="feature"
           size={RING}
-          stroke={16}
-          accessibilityLabel={hasTarget ? `${pct} percent of your target eaten` : unknownTarget ? UNKNOWN_TARGET : 'No calorie target set'}
+          stroke={12}
+          accessibilityLabel={
+            hasTarget ? `${pct} percent of your target eaten` : unknownTarget ? UNKNOWN_TARGET : 'No calorie target set'
+          }
           center={
             <View
               style={styles.center}
@@ -129,18 +137,18 @@ export function CalorieHero({
                   ? `${fmt(Math.abs(balance.remaining))} kilocalories ${over ? 'over target' : 'left'}`
                   : `${fmt(balance.eaten)} kilocalories eaten`
               }>
-              <Icon name="fire" size={26} color={over ? 'warning' : 'calories'} />
               <AnimatedNumber
-                variant="display"
-                color={tone}
+                variant="hero"
+                color="onFeature"
                 value={hasTarget ? Math.abs(balance.remaining) : balance.eaten}
                 format={fmt}
+                maxFontSizeMultiplier={1}
               />
               <AppText variant="bodyStrong" color={tone} align="center" maxFontSizeMultiplier={RING_TEXT}>
                 {hasTarget ? (over ? 'kcal over' : 'kcal left') : 'kcal eaten'}
               </AppText>
               {hasTarget ? (
-                <AppText variant="bodySecondary" numeric align="center" maxFontSizeMultiplier={RING_TEXT}>
+                <AppText variant="bodySecondary" color="onFeatureMuted" numeric align="center" maxFontSizeMultiplier={RING_TEXT}>
                   of {fmt(balance.target)} kcal
                 </AppText>
               ) : null}
@@ -149,135 +157,37 @@ export function CalorieHero({
         />
       </View>
 
-      {dayKind ? (
-        <View style={styles.center}>
-          <Tag label={dayKind === 'workout' ? 'Workout day target' : 'Rest day target'} tone="accent" />
-        </View>
-      ) : null}
-
+      <View style={[styles.heroRule, rule]} />
       <View style={styles.stats}>
-        <BalanceStat icon="silverware-fork-knife" label="Eaten" value={fmt(balance.eaten)} color="calories" />
-        <View style={[styles.statRule, { backgroundColor: colors.border }]} />
-        <BalanceStat icon="run" label="Exercise" value={fmt(balance.burned)} hint="estimate" color="activity" />
-        <View style={[styles.statRule, { backgroundColor: colors.border }]} />
+        <BalanceStat label="Eaten" value={fmt(balance.eaten)} />
+        <View style={[styles.statRule, rule]} />
+        <BalanceStat label="Exercise" value={fmt(balance.burned)} hint="estimate" />
+        <View style={[styles.statRule, rule]} />
         {balance.tdeeKcal ? (
-          <BalanceStat icon="lightning-bolt-outline" label="TDEE" value={fmt(balance.tdeeKcal)} hint="estimate" color="accent" />
+          <BalanceStat label="TDEE" value={fmt(balance.tdeeKcal)} hint="estimate" />
         ) : (
-          <BalanceStat icon="target" label="Target" value={unknownTarget ? '—' : fmt(balance.target)} color="accent" />
+          <BalanceStat label="Target" value={unknownTarget ? '—' : fmt(balance.target)} />
         )}
       </View>
 
       {unknownTarget ? (
-        <AppText variant="caption" align="center">
+        <AppText variant="caption" color="onFeatureMuted" align="center">
           {UNKNOWN_TARGET}
         </AppText>
       ) : null}
       {balance.burned > 0 && hasTarget ? (
-        <AppText variant="caption" color="textTertiary" align="center">
+        <AppText variant="caption" color="onFeatureMuted" align="center">
           Your target already includes your activity level, so exercise isn&apos;t added back to it.
         </AppText>
       ) : null}
-    </View>
-  );
-}
-
-function MacroColumn({
-  label,
-  value,
-  target,
-  color,
-  atLeast,
-}: {
-  label: string;
-  value: number;
-  target: number;
-  color: ColorToken;
-  /** A target to reach rather than stay under, so passing it is not a warning. */
-  atLeast?: boolean;
-}) {
-  const v = Math.round(value);
-  const over = !atLeast && target > 0 && v > target;
-  return (
-    <View style={styles.macro}>
-      <AppText variant="caption" color={color} numberOfLines={1}>
-        {label}
-      </AppText>
-      <View style={styles.macroValue}>
-        <AppText variant="h2" color={over ? 'warning' : 'text'} numeric>
-          {v}
-        </AppText>
-        <AppText variant="caption" numeric numberOfLines={1} style={styles.shrink}>
-          /{target} g
-        </AppText>
-      </View>
-      <ProgressBar value={v} target={target} color={color} height={6} accessibilityLabel={`${label} ${v} of ${target} g`} />
-    </View>
-  );
-}
-
-/** The four macros side by side, each against its own target. */
-export function MacrosCard({ totals, goal }: { totals: Macros; goal: Goal }) {
-  return (
-    <Surface>
-      <BentoGrid columns={4}>
-        <MacroColumn label="Protein" value={totals.proteinG} target={goal.proteinTargetG} color="protein" atLeast />
-        <MacroColumn label="Carbs" value={totals.carbsG} target={goal.carbsTargetG} color="carbs" />
-        <MacroColumn label="Fat" value={totals.fatG} target={goal.fatTargetG} color="fat" />
-        <MacroColumn label="Fiber" value={totals.fiberG} target={goal.fiberTargetG} color="fiber" atLeast />
-      </BentoGrid>
-    </Surface>
-  );
-}
-
-// ───────────────────────────── quick actions ─────────────────────────────
-
-export interface QuickAction {
-  label: string;
-  icon: IconName;
-  onPress?: () => void;
-  /** Shown when the action isn't available yet. */
-  unavailable?: string;
-}
-
-/** Four tiles; the first is the main action and is filled. */
-export function QuickActions({ actions }: { actions: QuickAction[] }) {
-  const { colors, card } = useTheme();
-  return (
-    <BentoGrid columns={4}>
-      {actions.map((a, i) => {
-        const disabled = !a.onPress;
-        const primary = i === 0 && !disabled;
-        return (
-          <PressableScale
-            key={a.label}
-            accessibilityRole="button"
-            accessibilityLabel={a.label}
-            accessibilityHint={a.unavailable}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={a.onPress}
-            outerStyle={styles.flex}
-            style={[
-              styles.action,
-              { backgroundColor: primary ? colors.accent : colors.surface },
-              !primary && card,
-              disabled && { opacity: 0.5 },
-            ]}>
-            <Icon name={a.icon} size={24} color={primary ? 'onAccent' : disabled ? 'textTertiary' : 'accent'} />
-            <AppText variant="caption" color={primary ? 'onAccent' : 'textSecondary'} align="center" numberOfLines={1}>
-              {a.unavailable ? 'Soon' : a.label}
-            </AppText>
-          </PressableScale>
-        );
-      })}
-    </BentoGrid>
+    </FeatureCard>
   );
 }
 
 // ───────────────────────────── up next ─────────────────────────────
 
 /** The best-fitting saved meal for the next meal. Renders nothing without a match. */
-export function UpNextCard({
+export function UpNext({
   mealType,
   suggestions,
   onOpen,
@@ -292,17 +202,8 @@ export function UpNextCard({
   const s = suggestions[0];
   if (!s) return null;
   return (
-    <Surface style={styles.block}>
-      <View style={styles.rowBetween}>
-        <AppText variant="label" color="textSecondary">
-          Up next · {MEAL_LABELS[mealType]}
-        </AppText>
-        <Pressable accessibilityRole="button" accessibilityLabel="See all" hitSlop={10} onPress={onSeeAll}>
-          <AppText variant="caption" color="accent">
-            See all
-          </AppText>
-        </Pressable>
-      </View>
+    <View>
+      <SectionHeader title={`Up next · ${MEAL_LABELS[mealType]}`} actionLabel="See all" onAction={onSeeAll} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${s.name}, ${formatKcal(s.calories)}, ${Math.round(s.proteinG)} g protein, leaves ${formatKcal(s.leavesKcal)}`}
@@ -323,62 +224,69 @@ export function UpNextCard({
           </AppText>
         </View>
       </Pressable>
-    </Surface>
+    </View>
   );
 }
 
 // ───────────────────────────── meals ─────────────────────────────
 
-/** The day's four meals at a glance. A logged meal opens the diary, an empty one goes straight to adding food. */
+/** The day's four meals. A logged meal opens the diary, an empty one goes straight to adding food. */
 export function MealsSummary({ day, onOpen, onAdd }: { day: DaySummary; onOpen: () => void; onAdd: (meal: MealType) => void }) {
+  const { colors } = useTheme();
   return (
-    <Surface style={styles.meals}>
-      <BentoGrid columns={4}>
-        {day.meals.map((m) => {
-          const foods = m.logs.flatMap((l) => l.items).map((it) => it.name);
-          const label = MEAL_LABELS[m.mealType];
-          const logged = foods.length > 0;
-          return (
-            <PressableScale
-              key={m.mealType}
-              accessibilityRole="button"
-              accessibilityLabel={
-                logged ? `${label}, ${formatKcal(m.totals.calories)}, ${foods.join(', ')}` : `${label}, nothing logged. Add food`
-              }
-              onPress={() => (logged ? onOpen() : onAdd(m.mealType))}
-              style={styles.meal}>
-              <MealPicture meal={m} size={48} emptySize={48} />
-              <AppText variant="caption" numberOfLines={1}>
+    <View>
+      {day.meals.map((m, i) => {
+        const foods = m.logs.flatMap((l) => l.items).map((it) => it.name);
+        const label = MEAL_LABELS[m.mealType];
+        const logged = foods.length > 0;
+        return (
+          <Pressable
+            key={m.mealType}
+            accessibilityRole="button"
+            accessibilityLabel={
+              logged ? `${label}, ${formatKcal(m.totals.calories)}, ${foods.join(', ')}` : `${label}, nothing logged. Add food`
+            }
+            onPress={() => (logged ? onOpen() : onAdd(m.mealType))}
+            style={({ pressed }) => [
+              styles.meal,
+              i > 0 && { borderTopColor: colors.border, borderTopWidth: Border.width },
+              pressed && { opacity: 0.6 },
+            ]}>
+            <MealPicture meal={m} size={44} emptySize={44} />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong" numberOfLines={1}>
                 {label}
               </AppText>
-              {logged ? (
-                <AppText variant="bodyStrong" numeric numberOfLines={1}>
-                  {fmt(m.totals.calories)}
-                  <AppText variant="caption"> kcal</AppText>
+              <AppText variant="bodySecondary" numberOfLines={1}>
+                {logged ? foods.join(' · ') : 'Nothing logged yet'}
+              </AppText>
+            </View>
+            {logged ? (
+              <AppText variant="label" color="text" numeric>
+                {formatKcal(m.totals.calories)}
+              </AppText>
+            ) : (
+              <View style={styles.mealAdd}>
+                <Icon name="plus" size={16} color="accent" />
+                <AppText variant="label" color="accent">
+                  Add
                 </AppText>
-              ) : (
-                <View style={styles.mealAdd}>
-                  <Icon name="plus" size={16} color="accent" />
-                  <AppText variant="caption" color="accent">
-                    Add
-                  </AppText>
-                </View>
-              )}
-            </PressableScale>
-          );
-        })}
-      </BentoGrid>
-    </Surface>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
 // ───────────────────────────── tiles ─────────────────────────────
 
-function TileHeader({ icon, label, color }: { icon: IconName; label: string; color: ColorToken }) {
+function TileHeader({ icon, label }: { icon: IconName; label: string }) {
   return (
     <View style={styles.inline}>
-      <Icon name={icon} size={18} color={color} />
-      <AppText variant="bodySecondary" color="text">
+      <Icon name={icon} size={20} color="textSecondary" />
+      <AppText variant="bodySecondary" style={styles.strong}>
         {label}
       </AppText>
     </View>
@@ -400,40 +308,35 @@ export function WaterTile({
   onSetGoal: () => void;
 }) {
   const { colors } = useTheme();
-  const glasses = waterGlasses(totalMl, goalMl);
-  const summary = goalMl > 0 ? `${formatLitres(totalMl)} of ${formatLitres(goalMl)} litres` : `${formatLitres(totalMl)} litres`;
+  const summary = goalMl > 0 ? `${fmt(totalMl)} of ${fmt(goalMl)} ml` : `${fmt(totalMl)} ml`;
   return (
-    <Surface style={[styles.tile, styles.tinted, { backgroundColor: colors.blueMuted }]}>
-      <TileHeader icon="water" label="Water" color="water" />
-      <View style={styles.valueRow} accessible accessibilityLabel={`Water: ${summary}`}>
-        <AnimatedNumber variant="metric" value={totalMl} format={formatLitres} />
-        <AppText variant="caption" numeric>
-          {goalMl > 0 ? `/ ${formatLitres(goalMl)} L` : 'L'}
-        </AppText>
+    <Surface style={styles.tile}>
+      <TileHeader icon="water-outline" label="Water" />
+      <View accessible accessibilityLabel={`Water: ${summary}`}>
+        <AnimatedNumber variant="metric" value={totalMl} format={(n) => `${fmt(n)} ml`} />
+        {goalMl > 0 ? (
+          <AppText variant="bodySecondary" numeric>
+            of {fmt(goalMl)} ml
+          </AppText>
+        ) : null}
       </View>
-      {glasses ? (
-        <View style={styles.glasses} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          {Array.from({ length: glasses.count }, (_, i) => (
-            <FadeFill key={i} on={i < glasses.filled} from={colors.surface} to={colors.water} style={styles.glass} />
-          ))}
-        </View>
-      ) : goalMl > 0 ? (
+      {goalMl > 0 ? (
         <ProgressBar value={totalMl} target={goalMl} color="water" height={6} accessibilityLabel="Water" />
       ) : (
-        <Pressable accessibilityRole="button" accessibilityLabel="Set a water goal" hitSlop={8} onPress={onSetGoal}>
-          <AppText variant="caption" color="accent">
+        <Pressable accessibilityRole="button" accessibilityLabel="Set a water goal" hitSlop={12} onPress={onSetGoal}>
+          <AppText variant="label" color="accent">
             Set a water goal
           </AppText>
         </Pressable>
       )}
       <View style={styles.waterButtons}>
-        {totalMl > 0 ? <IconButton icon="minus" label="Remove last drink" onPress={onRemove} color="water" /> : null}
+        {totalMl > 0 ? <IconButton icon="minus" label="Remove last drink" onPress={onRemove} color="accent" filled /> : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add a ${GLASS_ML} ml glass of water`}
           onPress={onAdd}
-          style={({ pressed }) => [styles.waterAdd, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-          <AppText variant="caption" color="water">
+          style={({ pressed }) => [styles.waterAdd, { backgroundColor: colors.surfaceMuted, opacity: pressed ? 0.7 : 1 }]}>
+          <AppText variant="label" color="accent">
             + {GLASS_ML} ml
           </AppText>
         </Pressable>
@@ -442,11 +345,17 @@ export function WaterTile({
   );
 }
 
-/** Today's steps toward the user's own goal; no goal, no ring. */
+/** Today's steps toward the user's own goal; no goal, no bar. */
 export function StepsTile({ steps, goal, onPress }: { steps: number | null; goal: number; onPress: () => void }) {
   const reached = steps != null && goal > 0 && steps >= goal;
   const caption =
-    steps == null ? 'No step data yet' : goal <= 0 ? 'No daily goal set' : reached ? 'Goal reached' : `${fmt(goal - steps)} to your goal`;
+    steps == null
+      ? 'No step data yet'
+      : goal <= 0
+        ? 'No daily goal set'
+        : reached
+          ? 'Goal reached'
+          : `${fmt(goal - steps)} to your goal`;
   const value = steps == null ? '—' : fmt(steps);
   return (
     <PressableScale
@@ -458,33 +367,18 @@ export function StepsTile({ steps, goal, onPress }: { steps: number | null; goal
       outerStyle={styles.flex}
       style={styles.flex}>
       <Surface style={styles.tile}>
-        <TileHeader icon="shoe-print" label="Steps" color="activity" />
-        {steps != null && goal > 0 ? (
-          <View style={styles.center}>
-            <NutritionRing
-              value={steps}
-              target={goal}
-              color={reached ? 'gold' : 'activity'}
-              size={84}
-              stroke={9}
-              center={
-                <AppText variant="bodyStrong" color={reached ? 'gold' : 'text'} numeric>
-                  {Math.min(999, Math.round((steps / goal) * 100))}%
-                </AppText>
-              }
-            />
-          </View>
-        ) : steps == null ? (
-          <IconBadge icon="shoe-print" size={64} />
-        ) : null}
+        <TileHeader icon="shoe-print" label="Steps" />
         <View>
           <AppText variant="metric" numeric numberOfLines={1} adjustsFontSizeToFit>
             {value}
           </AppText>
-          <AppText variant="caption" color={reached ? 'gold' : 'textSecondary'}>
+          <AppText variant="bodySecondary" color={reached ? 'gold' : 'textSecondary'}>
             {caption}
           </AppText>
         </View>
+        {steps != null && goal > 0 ? (
+          <ProgressBar value={steps} target={goal} color={reached ? 'gold' : 'activity'} height={6} accessibilityLabel="Steps" />
+        ) : null}
       </Surface>
     </PressableScale>
   );
@@ -500,7 +394,7 @@ function WorkoutThumb({ workout, size = 44 }: { workout: WorkoutSummary; size?: 
   const layout = route ? layoutRoute(route, size, size, 6) : null;
   const cardio = workout.type === 'cardio';
   return (
-    <View style={[styles.thumb, { width: size, height: size, backgroundColor: cardio ? colors.coralMuted : colors.activityMuted }]}>
+    <View style={[styles.thumb, { width: size, height: size, backgroundColor: colors.surfaceMuted }]}>
       {layout ? (
         <Svg width={size} height={size}>
           {layout.segments.map((seg, i) => (
@@ -508,7 +402,7 @@ function WorkoutThumb({ workout, size = 44 }: { workout: WorkoutSummary; size?: 
               key={i}
               points={seg.map((p) => `${p.x},${p.y}`).join(' ')}
               fill="none"
-              stroke={colors.coral}
+              stroke={colors.accent}
               strokeWidth={2.5}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -516,7 +410,7 @@ function WorkoutThumb({ workout, size = 44 }: { workout: WorkoutSummary; size?: 
           ))}
         </Svg>
       ) : (
-        <Icon name={tracked ? 'map-marker-path' : cardio ? 'run' : 'dumbbell'} size={Math.round(size * 0.45)} color={cardio ? 'coral' : 'activity'} />
+        <Icon name={tracked ? 'map-marker-path' : cardio ? 'run' : 'dumbbell'} size={Math.round(size * 0.45)} color="accent" />
       )}
     </View>
   );
@@ -527,22 +421,26 @@ export function WorkoutTile({
   workout,
   activeKcal,
   onOpen,
+  onLog,
 }: {
   workout: WorkoutSummary | null;
   activeKcal: number | null;
   onOpen: (id: string) => void;
+  onLog: () => void;
 }) {
   if (!workout) {
     return (
       <Surface style={styles.tile}>
-        <TileHeader icon="run" label="Workout" color="activity" />
-        <IconBadge icon="dumbbell" size={64} />
-        <View style={styles.block}>
-          <AppText variant="bodySecondary">No workouts logged.</AppText>
-          {activeKcal != null ? (
-            <AppText variant="caption">Health Connect active energy: {fmt(activeKcal)} kcal (not added to your budget).</AppText>
-          ) : null}
-        </View>
+        <TileHeader icon="pulse" label="Workout" />
+        <AppText variant="bodySecondary" style={styles.flex}>
+          No workouts logged.
+          {activeKcal != null ? ` Health Connect active energy: ${fmt(activeKcal)} kcal (not added to your budget).` : ''}
+        </AppText>
+        <Pressable accessibilityRole="button" accessibilityLabel="Log workout" onPress={onLog} style={styles.tileAction}>
+          <AppText variant="label" color="accent">
+            Log workout
+          </AppText>
+        </Pressable>
       </Surface>
     );
   }
@@ -556,8 +454,8 @@ export function WorkoutTile({
       outerStyle={styles.flex}
       style={styles.flex}>
       <Surface style={styles.tile}>
-        <TileHeader icon="run" label="Workout" color="activity" />
-        <WorkoutThumb workout={workout} size={64} />
+        <TileHeader icon="pulse" label="Workout" />
+        <WorkoutThumb workout={workout} size={56} />
         <View>
           <AppText variant="h3" numberOfLines={2}>
             {title}
@@ -575,7 +473,7 @@ export function WorkoutTile({
 export function WorkoutList({ workouts, onOpen }: { workouts: readonly WorkoutSummary[]; onOpen: (id: string) => void }) {
   const { colors } = useTheme();
   return (
-    <Surface padded={false}>
+    <View>
       {workouts.map((w, i) => {
         const title = workoutTitle(w);
         const subtitle = workoutSubtitle(w);
@@ -587,7 +485,7 @@ export function WorkoutList({ workouts, onOpen }: { workouts: readonly WorkoutSu
             onPress={() => onOpen(w.id)}
             style={({ pressed }) => [
               styles.workoutRow,
-              i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+              i > 0 && { borderTopColor: colors.border, borderTopWidth: Border.width },
               pressed && { opacity: 0.6 },
             ]}>
             <WorkoutThumb workout={w} />
@@ -603,7 +501,7 @@ export function WorkoutList({ workouts, onOpen }: { workouts: readonly WorkoutSu
           </Pressable>
         );
       })}
-    </Surface>
+    </View>
   );
 }
 
@@ -662,14 +560,17 @@ export function WeightTile({
   return (
     <Surface style={styles.tile}>
       <View style={styles.rowBetween}>
-        <TileHeader icon="scale-bathroom" label="Weight" color="accent" />
+        <TileHeader icon="scale-bathroom" label="Weight" />
         <View style={styles.corner}>
           <IconButton icon="plus" label="Log weight" onPress={onLog} color="accent" />
         </View>
       </View>
       {latest ? (
         <>
-          <View accessible accessibilityLabel={`Latest weight ${weightFromKg(latest.weightKg, unit)} ${unit}`} style={styles.valueRow}>
+          <View
+            accessible
+            accessibilityLabel={`Latest weight ${weightFromKg(latest.weightKg, unit)} ${unit}`}
+            style={styles.valueRow}>
             <AppText variant="metric" numeric>
               {weightFromKg(latest.weightKg, unit)}
             </AppText>
@@ -693,53 +594,35 @@ export function WeightTile({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  block: { gap: Space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: Space.xs + 2 },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: Space.xs },
   center: { alignItems: 'center' },
-  hero: { alignItems: 'center', gap: Space.xl },
-  ring: { alignSelf: 'stretch', alignItems: 'center', marginHorizontal: -Space.xl },
-  stats: { flexDirection: 'row', alignSelf: 'stretch', alignItems: 'center' },
-  stat: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: Space.xs },
-  statRule: { width: 1, height: 44 },
+  // Wraps with large text instead of squeezing.
+  heroHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Space.sm },
+  heroTag: { borderWidth: Border.width, borderRadius: Radius.pill, paddingHorizontal: Space.md, paddingVertical: Space.xs },
+  heroRule: { height: Border.width },
+  strong: { fontFamily: FontFamily.semiBold },
+  stats: { flexDirection: 'row' },
+  stat: { flex: 1, alignItems: 'center', paddingHorizontal: Space.xs },
+  statValue: { fontFamily: FontFamily.bold },
+  statRule: { width: Border.width },
   shrink: { flexShrink: 1 },
-  macro: { gap: Space.xs + 2 },
-  macroValue: { flexDirection: 'row', alignItems: 'baseline', gap: 1 },
-  action: {
-    minHeight: 72,
-    paddingVertical: Space.md,
-    borderRadius: Radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.xs + 2,
-    paddingHorizontal: Space.xs,
-  },
   addPill: { paddingHorizontal: Space.lg, paddingVertical: Space.sm, borderRadius: Radius.pill },
-  meals: { paddingHorizontal: Space.sm },
-  meal: { alignItems: 'center', gap: Space.xs, minHeight: TouchTarget },
-  mealAdd: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 24 },
-  tile: { flexGrow: 1, gap: Space.md, justifyContent: 'space-between' },
-  tinted: { borderColor: 'transparent', boxShadow: 'none' },
+  meal: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.md },
+  mealAdd: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  tileAction: { minHeight: TouchTarget, justifyContent: 'center' },
+  tile: { flexGrow: 1, gap: Space.md },
   /** The 48 dp button sits in the corner without making the header taller. */
   corner: { margin: -Space.md, marginVertical: -14 },
-  waterButtons: { flexDirection: 'row', alignItems: 'center', gap: Space.xs },
-  glasses: { flexDirection: 'row', gap: 3 },
-  glass: { flex: 1, height: 18, borderRadius: 3 },
-  waterAdd: {
-    flex: 1,
-    height: TouchTarget,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  waterButtons: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, marginTop: 'auto' },
+  waterAdd: { flex: 1, height: TouchTarget, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   thumb: { borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   workoutRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.md,
-    paddingHorizontal: Space.lg,
     paddingVertical: Space.md,
     minHeight: TouchTarget + 12,
   },

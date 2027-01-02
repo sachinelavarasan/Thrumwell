@@ -9,7 +9,7 @@ import { AccountPicker } from '@/components/layout/account-picker';
 import { AppErrorScreen } from '@/components/layout/app-error';
 import { appReady, holdSplash, Launch } from '@/components/layout/launch';
 import { LockScreen } from '@/components/layout/lock-screen';
-import { RECOVERED_NAME_PREFIX } from '@/database/profiles';
+import { isRecoveredName } from '@/database/profiles';
 import { ProfilesProvider, useProfiles } from '@/database/profiles-context';
 import { DatabaseProvider } from '@/database/provider';
 import { AppTasks } from '@/features/background/app-tasks';
@@ -36,7 +36,7 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
 
   // An account rebuilt after its list was lost gets its name back from its own profile.
   useEffect(() => {
-    if (personName && activeProfile.name.startsWith(RECOVERED_NAME_PREFIX)) syncActiveName(personName);
+    if (personName && isRecoveredName(activeProfile.name)) syncActiveName(personName);
   }, [personName, activeProfile.name, syncActiveName]);
 
   // The start-up account list only lists accounts that are set up (or several).

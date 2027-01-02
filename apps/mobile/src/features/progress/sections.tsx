@@ -20,24 +20,25 @@ import {
   AppText,
   BentoGrid,
   EmptyState,
+  FeatureCard,
   ErrorState,
   Icon,
   ListRow,
   LoadingState,
   PressableScale,
+  ProgressBar,
   Reveal,
   SectionHeader,
   SegmentedControl,
   StatRow,
-  Surface,
   Tile,
 } from '@/components/ui';
 import { shiftDate } from '@/features/food/format';
 import { useLoggingStreak } from '@/features/food/queries';
 import { targetNotes, useDayGoals } from '@/features/goals/day-targets';
 import { useTargetHistory } from '@/features/profile/queries';
-import { useTheme } from '@/theme/theme-provider';
-import { Radius, Space } from '@/theme/tokens';
+import { useActivityRange } from '@/features/today/queries';
+import { Space } from '@/theme/tokens';
 
 import { targetsOf } from './components';
 import {
@@ -48,11 +49,11 @@ import {
   formatLength,
   formatLengthChange,
   MEASUREMENT_LABELS,
+  percent,
   shortDate,
 } from './format';
 import {
   averageVsTarget,
-  GoalProgress,
   InsightCard,
   measurementChanges,
   Milestones,
@@ -61,6 +62,7 @@ import {
   type Milestone,
   type SiteChange,
 } from './overview';
+import { LastWeekReview } from './week-review';
 import { useMeasurements, useReportDays, useWeighIns, useWorkoutMilestones } from './queries';
 
 const FAILED = { title: "Couldn't load your progress", message: 'Your data is safe on this device. Try again.' };
@@ -92,13 +94,101 @@ function changeOver(points: readonly WeighIn[], today: string, days: number): nu
   return then ? points[points.length - 1]!.trendKg - then.trendKg : null;
 }
 
-/** Distance to the target weight, or nothing when no goal weight is set. */
+/** Distance covered to the target weight, on the dark card; nothing when no goal weight is set. */
 function WeightGoal({ goal, currentKg, unit }: { goal: Goal | null; currentKg: number; unit: WeightUnit }) {
   if (goal?.startWeightKg == null || goal.targetWeightKg == null) return null;
   const progress = goalProgress({ startKg: goal.startWeightKg, currentKg, targetKg: goal.targetWeightKg });
   if (progress == null) return null;
+  const left = Math.abs(currentKg - goal.targetWeightKg);
+  const target = formatBodyWeight(goal.targetWeightKg, unit);
   return (
-    <GoalProgress startKg={goal.startWeightKg} currentKg={currentKg} targetKg={goal.targetWeightKg} progress={progress} unit={unit} />
+    <View style={styles.goal}>
+      <ProgressBar
+        value={progress}
+        target={1}
+        color="lime"
+        track="featureLine"
+        height={8}
+        accessibilityLabel={`Goal ${percent(progress)} complete`}
+      />
+      <View style={styles.goalText}>
+        <AppText variant="bodySecondary" color="onFeatureMuted" numeric style={styles.flex}>
+          {progress >= 1 ? `Goal reached: ${target}` : `${formatBodyWeight(left, unit)} to your ${target} goal`}
+        </AppText>
+        <AppText variant="label" color="lime" numeric>
+          {percent(progress)}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+/** What the scale says once day-to-day swings are smoothed out, and how far there is to go. The one dark card of the screen. */
+function WeightCard({
+  points,
+  today,
+  unit,
+  goal,
+  onPress,
+}: {
+  points: readonly WeighIn[];
+  today: string;
+  unit: WeightUnit;
+  goal: Goal | null;
+  /** Opens the Weight section; left out when already there. */
+  onPress?: () => void;
+}) {
+  const latest = points[points.length - 1]!;
+  const month = changeOver(points, today, 30);
+  const week = changeOver(points, today, 7);
+  const change =
+    month !== null
+      ? `${formatChange(month, unit)} in 30 days`
+      : week !== null
+        ? `${formatChange(week, unit)} in 7 days`
+        : 'Keep logging to see a change';
+  const figure = (
+    <>
+      <View style={styles.flex}>
+        <AppText variant="h3" color="onFeature">
+          Trend weight
+        </AppText>
+        <View style={styles.valueRow}>
+          <AnimatedNumber
+            variant="hero"
+            color="onFeature"
+            value={weightFromKg(latest.trendKg, unit)}
+            format={(n) => String(Math.round(n * 10) / 10)}
+          />
+          <AppText variant="metric" color="lime">
+            {unit}
+          </AppText>
+        </View>
+        <AppText variant="bodySecondary" color="onFeatureMuted" numeric>
+          {change}
+        </AppText>
+      </View>
+      {onPress ? <Icon name="chevron-right" size={22} color="onFeatureMuted" /> : null}
+    </>
+  );
+  return (
+    <FeatureCard>
+      {onPress ? (
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`Trend weight ${formatBodyWeight(latest.trendKg, unit)}, ${change}`}
+          accessibilityHint="Opens your weight chart"
+          onPress={onPress}
+          style={styles.figure}>
+          {figure}
+        </PressableScale>
+      ) : (
+        <View style={styles.figure} accessible accessibilityLabel={`Trend: ${formatBodyWeight(latest.trendKg, unit)}`}>
+          {figure}
+        </View>
+      )}
+      <WeightGoal goal={goal} currentKg={latest.trendKg} unit={unit} />
+    </FeatureCard>
   );
 }
 
@@ -122,6 +212,11 @@ export function OverviewSection({
   const lastWeek = useReportDays(shiftDate(weekStart, -7), shiftDate(weekStart, -1));
   const recent = useReportDays(shiftDate(today, -INSIGHT_DAYS), shiftDate(today, -1));
   const streak = useLoggingStreak(today);
+  const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => shiftDate(weekStart, i)), [weekStart]);
+  const activity = useActivityRange(weekDates).data;
+  // Today is still going, so it would pull the average down.
+  const walked = (activity ?? []).filter((d) => d.localDate < today && d.steps != null);
+  const averageSteps = walked.length > 0 ? Math.round(walked.reduce((n, d) => n + d.steps!, 0) / walked.length) : null;
   const workouts = useWorkoutMilestones();
   const goals = useDayGoals();
   const history = useTargetHistory().data;
@@ -131,29 +226,16 @@ export function OverviewSection({
 
   const unit = settings.weightUnit;
   const targetsFor = (localDate: string) => targetsOf(goals?.(localDate)?.goal);
-  const s = summarizePeriod({
-    from: weekStart,
-    to: weekEnd,
-    today,
-    days: week.data,
-    targetsFor,
-    weighIns: entries,
-  });
+  const s = summarizePeriod({ from: weekStart, to: weekEnd, today, days: week.data, targetsFor, weighIns: entries });
   const vsLastWeek = compareWeeks(
     s,
-    summarizePeriod({
-      from: shiftDate(weekStart, -7),
-      to: shiftDate(weekStart, -1),
-      today,
-      days: lastWeek.data,
-      targetsFor,
-    }),
+    summarizePeriod({ from: shiftDate(weekStart, -7), to: shiftDate(weekStart, -1), today, days: lastWeek.data, targetsFor }),
   );
   const dayTarget = (localDate: string) => targetsFor(localDate)?.calories ?? 0;
   const vsTarget = averageVsTarget(week.data, today, dayTarget);
   const weekNotes = [
     goal ? 'Dark lines mark each day’s target.' : '',
-    vsTarget?.text ? 'The comparison leaves out today.' : '',
+    vsTarget?.text || averageSteps !== null ? 'Average steps and the comparison with your target leave out today.' : '',
     vsLastWeek ? `Average intake: ${vsLastWeek}.` : '',
     ...targetNotes(history, s, shortDate),
   ].filter(Boolean);
@@ -181,35 +263,47 @@ export function OverviewSection({
   return (
     <>
       <Reveal>
-        <WeightSummary points={points} today={today} unit={unit} goal={goal} onPress={onWeight} />
+        {points.length > 0 ? (
+          <WeightCard points={points} today={today} unit={unit} goal={goal} onPress={onWeight} />
+        ) : (
+          <EmptyWeight />
+        )}
       </Reveal>
 
       <Reveal index={1}>
         <SectionHeader title="This week" actionLabel="Full report" onAction={() => router.push('/reports/week')} />
         <View style={styles.block}>
-          <StatRow
-            items={[
-              {
-                label: 'Avg kcal',
-                value: s.average ? s.average.calories.toLocaleString('en-US') : '—',
-                icon: 'fire',
-                color: 'calories',
-              },
-              { label: 'Days logged', value: `${s.daysLogged}/${s.daysElapsed}`, icon: 'calendar-check', color: 'accent' },
-              { label: 'On target', value: s.daysLogged > 0 && s.daysWithTarget === 0 ? '—' : String(s.daysOnTarget), icon: 'target', color: 'positive' },
-            ]}
-          />
-          <Surface style={styles.block}>
-            {vsTarget?.text ? (
-              <AppText variant="h3" numeric>
-                {vsTarget.text}
-              </AppText>
-            ) : null}
-            <WeekTargetChart days={week.data} today={today} targetFor={dayTarget} />
-            {weekNotes.length > 0 ? <AppText variant="caption">{weekNotes.join(' ')}</AppText> : null}
-          </Surface>
+          <BentoGrid>
+            <Tile label="Weight change" icon="scale-bathroom" value={s.weight ? formatChange(s.weight.changeKg, unit) : '—'} />
+            <Tile
+              label="Average steps"
+              icon="shoe-print"
+              value={averageSteps === null ? '—' : averageSteps.toLocaleString('en-US')}
+            />
+            <Tile
+              label="Average eaten"
+              icon="fire"
+              value={s.average ? s.average.calories.toLocaleString('en-US') : '—'}
+              unit={s.average ? 'kcal' : undefined}
+              caption={s.daysWithTarget > 0 ? `${s.daysOnTarget} of ${s.daysWithTarget} days on target` : undefined}
+            />
+            <Tile label="Days logged" icon="calendar-check-outline" value={`${s.daysLogged}/${s.daysElapsed}`} />
+          </BentoGrid>
+          {s.daysLogged > 0 ? (
+            <View style={styles.chart}>
+              {vsTarget?.text ? (
+                <AppText variant="h3" numeric>
+                  {vsTarget.text}
+                </AppText>
+              ) : null}
+              <WeekTargetChart days={week.data} today={today} targetFor={dayTarget} />
+              {weekNotes.length > 0 ? <AppText variant="caption">{weekNotes.join(' ')}</AppText> : null}
+            </View>
+          ) : null}
         </View>
       </Reveal>
+
+      <LastWeekReview weekStart={weekStart} unit={unit} />
 
       {insight ? (
         <Reveal index={2}>
@@ -226,71 +320,42 @@ export function OverviewSection({
 
       <Reveal index={4}>
         <SectionHeader title="Reports" />
-        <BentoGrid columns={3}>
-          <Tile icon="calendar-today" tone="accent" label="Daily" accessibilityLabel="Daily report" onPress={() => router.push('/reports/day')} />
-          <Tile icon="calendar-week" tone="accent" label="Weekly" accessibilityLabel="Weekly report" onPress={() => router.push('/reports/week')} />
-          <Tile icon="calendar-month" tone="accent" label="Monthly" accessibilityLabel="Monthly report" onPress={() => router.push('/reports/month')} />
-        </BentoGrid>
+        <ListRow
+          flush
+          icon="calendar-today"
+          iconColor="accent"
+          title="Daily report"
+          onPress={() => router.push('/reports/day')}
+        />
+        <ListRow
+          flush
+          icon="calendar-week"
+          iconColor="accent"
+          title="Weekly report"
+          onPress={() => router.push('/reports/week')}
+        />
+        <ListRow
+          flush
+          icon="calendar-month"
+          iconColor="accent"
+          title="Monthly report"
+          onPress={() => router.push('/reports/month')}
+          last
+        />
       </Reveal>
     </>
   );
 }
 
-/** The one-glance answer: weight now, where it is heading, how far to go. Opens the Weight section. */
-function WeightSummary({
-  points,
-  today,
-  unit,
-  goal,
-  onPress,
-}: {
-  points: readonly WeighIn[];
-  today: string;
-  unit: WeightUnit;
-  goal: Goal | null;
-  onPress: () => void;
-}) {
-  const { colors, card } = useTheme();
-  const latest = points[points.length - 1];
-  if (!latest) return <EmptyWeight />;
-  const month = changeOver(points, today, 30);
-  const week = changeOver(points, today, 7);
-  const change =
-    month !== null
-      ? `${formatChange(month, unit)} in 30 days`
-      : week !== null
-        ? `${formatChange(week, unit)} in 7 days`
-        : 'Keep logging to see a change';
-  return (
-    <View style={[styles.summary, card, { backgroundColor: colors.surface }]}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={`Trend weight ${formatBodyWeight(latest.trendKg, unit)}, ${change}`}
-        accessibilityHint="Opens your weight chart"
-        onPress={onPress}
-        style={styles.summaryTop}>
-        <View style={styles.flex}>
-          <AppText variant="bodySecondary">Trend weight</AppText>
-          <View style={styles.valueRow}>
-            <AppText variant="hero" numeric>
-              {weightFromKg(latest.trendKg, unit)}
-            </AppText>
-            <AppText variant="body" color="textSecondary">
-              {unit}
-            </AppText>
-          </View>
-          <AppText variant="bodySecondary" numeric>
-            {change}
-          </AppText>
-        </View>
-        <Icon name="chevron-right" size={22} color="textTertiary" />
-      </PressableScale>
-      <WeightGoal goal={goal} currentKg={latest.trendKg} unit={unit} />
-    </View>
-  );
-}
-
-const EmptyWeight = () => <EmptyState icon="scale-bathroom" title="No weigh-ins yet" message="Log one to start your trend." />;
+const EmptyWeight = () => (
+  <EmptyState
+    icon="scale-bathroom"
+    title="No weigh-ins yet"
+    message="Log one to start your trend."
+    actionLabel="Log your first weight"
+    onAction={() => router.push('/weight/log')}
+  />
+);
 
 // ───────────────────────────── weight ─────────────────────────────
 
@@ -334,38 +399,27 @@ export function WeightSection({
   return (
     <>
       <Reveal>
-        <View style={styles.block}>
-          <View>
-            <AppText variant="bodySecondary">Trend weight</AppText>
-            <View style={styles.valueRow} accessible accessibilityLabel={`Trend: ${formatBodyWeight(latest.trendKg, unit)}`}>
-              <AnimatedNumber
-                variant="hero"
-                value={weightFromKg(latest.trendKg, unit)}
-                format={(n) => String(Math.round(n * 10) / 10)}
-              />
-              <AppText variant="body" color="textSecondary">
-                {unit}
-              </AppText>
-            </View>
-          </View>
-          <StatRow
-            items={[
-              { label: '7-day change', value: week === null ? '—' : formatChange(week, unit) },
-              { label: '30-day change', value: month === null ? '—' : formatChange(month, unit) },
-              { label: bmiValue ? BMI_LABELS[bmiCategory(bmiValue)] : 'BMI', value: bmiValue ? `BMI ${bmiValue}` : '—' },
-            ]}
-          />
-        </View>
+        <WeightCard points={points} today={today} unit={unit} goal={goal} />
       </Reveal>
 
       <Reveal index={1}>
-        <Surface hero style={styles.block}>
+        <View style={styles.block}>
           <SegmentedControl
             accessibilityLabel="Weight chart range"
             value={windowDays}
             options={WINDOW_OPTIONS}
             onChange={setWindowDays}
           />
+          <View style={styles.chartTop}>
+            <AppText variant="h2" accessibilityRole="header">
+              Weight trend
+            </AppText>
+            {targetKg !== null && chart.length > 1 ? (
+              <AppText variant="label" color="gold" numeric>
+                {`– – Goal: ${formatBodyWeight(targetKg, unit)} `}
+              </AppText>
+            ) : null}
+          </View>
           {chart.length > 1 ? (
             <>
               <LineChart
@@ -379,7 +433,6 @@ export function WeightSection({
               />
               <AppText variant="caption">
                 Dots are your readings. The line smooths them, so one high or low day doesn’t swing it.
-                {targetKg === null ? '' : ` The dashed line is your ${formatBodyWeight(targetKg, unit)} goal.`}
               </AppText>
             </>
           ) : (
@@ -389,26 +442,31 @@ export function WeightSection({
                 : `No weigh-ins in ${range}.`}
             </AppText>
           )}
-        </Surface>
+        </View>
       </Reveal>
 
       <Reveal index={2}>
-        <WeightGoal goal={goal} currentKg={latest.trendKg} unit={unit} />
+        <StatRow
+          items={[
+            { label: '7-day change', value: week === null ? '—' : formatChange(week, unit) },
+            { label: '30-day change', value: month === null ? '—' : formatChange(month, unit) },
+            { label: bmiValue ? BMI_LABELS[bmiCategory(bmiValue)] : 'BMI', value: bmiValue ? `BMI ${bmiValue}` : '—' },
+          ]}
+        />
       </Reveal>
 
       <Reveal index={3}>
-        <SectionHeader title="Weigh-ins" actionLabel="See all" onAction={() => router.push('/weight/history')} />
-        <Surface padded={false}>
-          {recent.map((p, i) => (
-            <ListRow
-              key={p.id}
-              title={formatBodyWeight(p.weightKg, unit)}
-              value={shortDate(p.date)}
-              onPress={() => router.push({ pathname: '/weight/log', params: { id: p.id } })}
-              last={i === recent.length - 1}
-            />
-          ))}
-        </Surface>
+        <SectionHeader title="Recent weigh-ins" actionLabel="See all" onAction={() => router.push('/weight/history')} />
+        {recent.map((p, i) => (
+          <ListRow
+            flush
+            key={p.id}
+            title={formatBodyWeight(p.weightKg, unit)}
+            subtitle={shortDate(p.date)}
+            onPress={() => router.push({ pathname: '/weight/log', params: { id: p.id } })}
+            last={i === recent.length - 1}
+          />
+        ))}
       </Reveal>
     </>
   );
@@ -427,7 +485,7 @@ export function MeasurementsSection({ unit }: { unit: HeightUnit }) {
   if (!shown) {
     return (
       <EmptyState
-        icon="tape-measure"
+        icon="ruler"
         title="No measurements yet"
         message="Track waist, hip, chest, arm and thigh. They often show progress when the scale is slow to move."
         actionLabel="Log measurements"
@@ -450,6 +508,7 @@ export function MeasurementsSection({ unit }: { unit: HeightUnit }) {
               <Tile
                 key={c.site}
                 tone="accent"
+                icon="ruler"
                 tinted={on}
                 selected={on}
                 value={String(lengthFromCm(c.latestCm, unit))}
@@ -471,19 +530,18 @@ export function MeasurementsSection({ unit }: { unit: HeightUnit }) {
 
       <Reveal index={2}>
         <SectionHeader title="Entries" />
-        <Surface padded={false}>
-          {rows.map((m, i) => (
-            <ListRow
-              key={m.id}
-              title={shortDate(m.localDate)}
-              subtitle={MEASUREMENT_SITES.filter((s) => m[s] != null)
-                .map((s) => `${MEASUREMENT_LABELS[s]} ${formatLength(m[s]!, unit)}`)
-                .join(' · ')}
-              onPress={() => router.push({ pathname: '/measurements/log', params: { id: m.id } })}
-              last={i === rows.length - 1}
-            />
-          ))}
-        </Surface>
+        {rows.map((m, i) => (
+          <ListRow
+            flush
+            key={m.id}
+            title={shortDate(m.localDate)}
+            subtitle={MEASUREMENT_SITES.filter((s) => m[s] != null)
+              .map((s) => `${MEASUREMENT_LABELS[s]} ${formatLength(m[s]!, unit)}`)
+              .join(' · ')}
+            onPress={() => router.push({ pathname: '/measurements/log', params: { id: m.id } })}
+            last={i === rows.length - 1}
+          />
+        ))}
       </Reveal>
     </>
   );
@@ -496,10 +554,10 @@ function SiteChart({ rows, site, unit }: { rows: readonly BodyMeasurement[]; sit
   const last = history[history.length - 1]!;
   const name = MEASUREMENT_LABELS[site];
   return (
-    <Surface hero style={styles.block}>
+    <View style={styles.block}>
       <View>
         <AppText variant="h2" accessibilityRole="header">
-          {name}
+          {name} trend
         </AppText>
         <AppText variant="bodySecondary" numeric>
           {history.length > 1
@@ -514,7 +572,7 @@ function SiteChart({ rows, site, unit }: { rows: readonly BodyMeasurement[]; sit
           accessibilityLabel={`${name} from ${formatLength(first.cm, unit)} to ${formatLength(last.cm, unit)} over ${history.length} measurements`}
         />
       ) : null}
-    </Surface>
+    </View>
   );
 }
 
@@ -522,7 +580,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   block: { gap: Space.lg },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: Space.sm },
-  summary: { borderRadius: Radius.hero, padding: Space.xl, gap: Space.xl },
-  summaryTop: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  figure: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  goal: { gap: Space.sm },
+  goalText: { flexDirection: 'row', alignItems: 'baseline', gap: Space.md },
+  chartTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: Space.sm },
+  chart: { gap: Space.lg, marginTop: Space.sm },
   note: { marginTop: Space.md },
 });

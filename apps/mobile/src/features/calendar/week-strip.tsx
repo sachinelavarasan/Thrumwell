@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { AppText, Duration, FadeFill, NutritionRing } from '@/components/ui';
 import { dateLabel, formatKcal } from '@/features/food/format';
 import { useTheme } from '@/theme/theme-provider';
-import { Radius, Space } from '@/theme/tokens';
+import { FontFamily, Radius, Space } from '@/theme/tokens';
 
 import { shiftWeek } from './dates';
 
@@ -20,8 +20,6 @@ export interface WeekDay {
 /** Sideways travel that turns the week. */
 const TURN = 48;
 const RING = 34;
-/** White around the ring, so it stands clear of the selected day's green. */
-const RIM = 3;
 
 /**
  * Seven days across the full width. Each ring is what was eaten against that
@@ -74,25 +72,28 @@ export function WeekStrip({
               accessibilityState={{ selected: on }}
               onPress={() => onSelect(d.localDate)}
               style={({ pressed }) => [styles.day, { opacity: pressed ? 0.6 : 1 }]}>
-              <FadeFill on={on} from={colors.background} to={colors.accent} style={styles.pill} />
-              <AppText variant="caption" color={on ? 'onAccent' : d.localDate === today ? 'accent' : 'textSecondary'} maxFontSizeMultiplier={1.3}>
+              <FadeFill on={on} from={colors.background} to={colors.accentMuted} style={styles.tile} />
+              <AppText
+                variant="caption"
+                color={on ? 'accent' : 'textSecondary'}
+                maxFontSizeMultiplier={1.3}
+                style={on && styles.dayOn}>
                 {new Date(`${d.localDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })}
               </AppText>
-              <View style={[styles.disc, { backgroundColor: colors.surface }]}>
-                <NutritionRing
-                  value={d.target > 0 ? d.calories : d.calories > 0 ? 1 : 0}
-                  target={d.target > 0 ? d.target : 1}
-                  // Food but no known target: a grey ring, so it doesn't read as a target met.
-                  color={over ? 'warning' : d.target > 0 ? 'accent' : 'textTertiary'}
-                  size={RING}
-                  stroke={3}
-                  center={
-                    <AppText variant="h3" numeric maxFontSizeMultiplier={1.2}>
-                      {Number(d.localDate.slice(8))}
-                    </AppText>
-                  }
-                />
-              </View>
+              <NutritionRing
+                value={d.target > 0 ? d.calories : d.calories > 0 ? 1 : 0}
+                target={d.target > 0 ? d.target : 1}
+                // Food but no known target: a grey ring, so it doesn't read as a target met.
+                color={over ? 'warning' : d.target <= 0 ? 'textTertiary' : on ? 'accent' : 'activity'}
+                track={on ? 'surface' : 'border'}
+                size={RING}
+                stroke={2.5}
+                center={
+                  <AppText variant="h3" numeric maxFontSizeMultiplier={1.2}>
+                    {Number(d.localDate.slice(8))}
+                  </AppText>
+                }
+              />
             </Pressable>
           );
         })}
@@ -103,7 +104,7 @@ export function WeekStrip({
 
 const styles = StyleSheet.create({
   week: { flexDirection: 'row' },
-  day: { flex: 1, alignItems: 'center', gap: Space.xs + 2, paddingTop: Space.sm, paddingBottom: Space.xs + 1 },
-  pill: { position: 'absolute', top: 0, bottom: 0, width: RING + RIM * 2 + 8, borderRadius: Radius.pill },
-  disc: { borderRadius: Radius.pill, padding: RIM },
+  day: { flex: 1, alignItems: 'center', gap: Space.xs + 2, paddingVertical: Space.sm },
+  tile: { position: 'absolute', top: 0, bottom: 0, left: 2, right: 2, borderRadius: Radius.md },
+  dayOn: { fontFamily: FontFamily.bold },
 });

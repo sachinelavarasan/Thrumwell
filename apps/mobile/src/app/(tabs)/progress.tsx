@@ -2,7 +2,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { ScreenContainer, ScreenHeader } from '@/components/layout/screen';
-import { Button, ErrorState, LoadingState, SegmentedControl } from '@/components/ui';
+import { ErrorState, IconButton, LoadingState, LogoTile, SegmentedControl } from '@/components/ui';
 import { todayLocal } from '@/features/food/format';
 import { useGoal, useProfile } from '@/features/profile/queries';
 import { MeasurementsSection, OverviewSection, WeightSection } from '@/features/progress/sections';
@@ -42,19 +42,17 @@ export default function ProgressScreen() {
       <ScreenHeader
         title="Progress"
         right={
-          section === 'measurements' ? (
-            <Button
-              label="Measure"
-              icon="plus"
-              accessibilityHint="Log your body measurements"
-              onPress={() => router.push('/measurements/log')}
-            />
-          ) : (
-            <Button label="Log weight" icon="plus" onPress={() => router.push('/weight/log')} />
-          )
+          <>
+            {section === 'measurements' ? (
+              <IconButton icon="plus" label="Measure" filled onPress={() => router.push('/measurements/log')} />
+            ) : (
+              <IconButton icon="plus" label="Log weight" filled onPress={() => router.push('/weight/log')} />
+            )}
+            <LogoTile />
+          </>
         }
       />
-      <SegmentedControl variant="tabs" value={section} options={SECTIONS} onChange={setSection} accessibilityLabel="Progress section" />
+      <SegmentedControl value={section} options={SECTIONS} onChange={setSection} accessibilityLabel="Progress section" />
       {failed ? (
         <ErrorState title="Couldn't load your progress" message="Your data is safe on this device. Try again." />
       ) : !ready ? (

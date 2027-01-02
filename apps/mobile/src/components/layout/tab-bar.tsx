@@ -12,7 +12,6 @@ import { FontFamily, Radius, Space, TouchTarget } from '@/theme/tokens';
 export interface TabMeta {
   title: string;
   icon: IconName;
-  iconActive: IconName;
 }
 
 /** Keeps the tabs within thumb reach on tablets and in landscape. */
@@ -30,8 +29,8 @@ function useKeyboardVisible(): boolean {
 }
 
 /**
- * Fixed bottom navigation: a full-width bar with the current tab on a soft
- * green tile. Screens end above it, so nothing scrolls underneath. Hidden
+ * Fixed bottom navigation: a full-width bar with the current tab's icon on a
+ * soft green tile. Screens end above it, so nothing scrolls underneath. Hidden
  * while the keyboard is open. Same events and accessibility as the stock bar.
  */
 export function TabBar({ state, navigation, meta }: BottomTabBarProps & { meta: Record<string, TabMeta> }) {
@@ -45,7 +44,7 @@ export function TabBar({ state, navigation, meta }: BottomTabBarProps & { meta: 
       style={[
         styles.bar,
         {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.background,
           borderTopColor: colors.border,
           paddingBottom: insets.bottom + Space.xs,
           paddingLeft: insets.left + Space.sm,
@@ -70,8 +69,10 @@ export function TabBar({ state, navigation, meta }: BottomTabBarProps & { meta: 
               onPress={onPress}
               onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
               style={styles.item}>
-              <ActiveTile focused={focused} color={colors.accentMuted} />
-              {m ? <Icon name={focused ? m.iconActive : m.icon} size={24} color={focused ? 'accent' : 'textSecondary'} /> : null}
+              <View style={styles.icon}>
+                <ActiveTile focused={focused} color={colors.accentMuted} />
+                {m ? <Icon name={m.icon} size={24} color={focused ? 'accent' : 'textSecondary'} /> : null}
+              </View>
               <AppText
                 variant="caption"
                 color={focused ? 'accent' : 'textSecondary'}
@@ -113,7 +114,8 @@ function ActiveTile({ focused, color }: { focused: boolean; color: string }) {
 const styles = StyleSheet.create({
   bar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Space.xs + 2, alignItems: 'center' },
   row: { flexDirection: 'row', width: '100%', maxWidth: ROW_MAX_WIDTH },
-  item: { flex: 1, minHeight: TouchTarget + Space.sm, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tile: { position: 'absolute', top: 0, bottom: 0, left: Space.xs, right: Space.xs, borderRadius: Radius.lg },
-  labelActive: { fontFamily: FontFamily.semiBold },
+  item: { flex: 1, minHeight: TouchTarget + Space.sm, alignItems: 'center', justifyContent: 'center', gap: Space.xs },
+  icon: { width: TouchTarget, height: 32, alignItems: 'center', justifyContent: 'center' },
+  tile: { ...StyleSheet.absoluteFill, borderRadius: Radius.md },
+  labelActive: { fontFamily: FontFamily.bold },
 });

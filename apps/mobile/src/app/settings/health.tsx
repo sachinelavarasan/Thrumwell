@@ -97,7 +97,7 @@ export default function HealthSettingsScreen() {
           </AppText>
           {elsewhere ? (
             <AppText variant="bodySecondary" color="warning">
-              {elsewhere.name} imports Health Connect on this phone right now. Connecting here moves importing to this account;
+              {elsewhere.name} imports Health Connect on this phone right now. Connecting here moves importing to this profile;
               {` ${elsewhere.name}`} keeps what it already imported.
             </AppText>
           ) : null}
@@ -119,18 +119,18 @@ export default function HealthSettingsScreen() {
         <Surface style={styles.card}>
           <AppText variant="h3">Importing into {elsewhere.name}</AppText>
           <AppText variant="bodySecondary">
-            Health Connect holds one set of data for the whole phone, so only one account imports it at a time — otherwise both
-            accounts would get the same steps and workouts. This account keeps what it already imported.
+            Health Connect holds one set of data for the whole phone, so only one profile imports it at a time — otherwise both
+            profiles would get the same steps and workouts. This profile keeps what it already imported.
           </AppText>
           {connect.isError ? <ErrorState title="Couldn’t connect" message={errorText(connect.error)} /> : null}
           <Button
-            label="Import into this account instead"
+            label="Import into this profile instead"
             icon="swap-horizontal"
             onPress={() => setConfirmMove(true)}
             loading={connect.isPending}
             fullWidth
           />
-          <Button label="Turn off for this account" variant="secondary" onPress={() => disconnect.mutate()} fullWidth />
+          <Button label="Turn off for this profile" variant="secondary" onPress={() => disconnect.mutate()} fullWidth />
         </Surface>
       ) : (
         <>
@@ -186,7 +186,7 @@ export default function HealthSettingsScreen() {
       <ConfirmationDialog
         visible={confirmMove}
         title="Move Health Connect here?"
-        message={`${elsewhere?.name ?? 'The other account'} stops importing from Health Connect and this account starts. Data already imported stays where it is.`}
+        message={`${elsewhere?.name ?? 'The other profile'} stops importing from Health Connect and this profile starts. Data already imported stays where it is.`}
         confirmLabel="Move"
         onCancel={() => setConfirmMove(false)}
         onConfirm={() => {

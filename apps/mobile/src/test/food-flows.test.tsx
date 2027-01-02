@@ -150,17 +150,18 @@ describe('food diary', () => {
 });
 
 describe('diary layout', () => {
-  it('shows calories by meal and what is left of each macro', async () => {
+  it('shows what was eaten, the calories per meal and each macro against its target', async () => {
     const handle = onboardedDb();
     const b = logSeed(handle, 'idli', 3, 'piece', 'breakfast');
     const l = logSeed(handle, 'dal-toor', 1, 'bowl', 'lunch');
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/food', wrapper: Wrapper });
 
-    expect(await screen.findByLabelText(`Calories by meal: Breakfast ${b.calories}, Lunch ${l.calories}`)).toBeTruthy();
+    expect(await screen.findByLabelText(/^Eaten [1-9]/)).toBeTruthy();
+    for (const item of [b, l]) expect(screen.getByText(new RegExp(`^${item.calories} kcal · `))).toBeTruthy();
     const goal = handle.repositories.profile.getGoal()!;
     const protein = Math.round(handle.repositories.diary.day(todayLocal()).totals.proteinG);
-    expect(screen.getByLabelText(`Protein ${protein} g, ${goal.proteinTargetG - protein} g left`)).toBeTruthy();
+    expect(screen.getByLabelText(`Protein ${protein} of ${goal.proteinTargetG} g`)).toBeTruthy();
   });
 
   it('says how far over target the day is', async () => {
@@ -230,6 +231,23 @@ describe('diary layout', () => {
 });
 
 describe('Food sections', () => {
+  it('narrows the library and stars a food from the list', async () => {
+    const handle = onboardedDb();
+    logSeed(handle, 'dal-toor', 1, 'bowl', 'lunch');
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/food?tab=foods', wrapper: Wrapper });
+
+    expect(await screen.findByText('Toor dal, cooked')).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Favorites' }));
+    expect(await screen.findByText(/^No favorites yet/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Recent' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Add Toor dal, cooked to favorites' }));
+    expect(await screen.findByRole('button', { name: 'Remove Toor dal, cooked from favorites' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Favorites' }));
+    expect(await screen.findByText('Toor dal, cooked')).toBeTruthy();
+    expect(handle.repositories.foods.isFavorite(seedFoodId('dal-toor'))).toBe(true);
+  });
+
   it('logs from Foods and returns to the diary with the new entry', async () => {
     const handle = onboardedDb();
     const { Wrapper } = createWrapper(handle);

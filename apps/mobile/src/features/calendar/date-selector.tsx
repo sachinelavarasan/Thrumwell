@@ -35,12 +35,12 @@ export function DateSelector({
   const canGoNext = next <= (unit === 'month' ? monthOf(today) : today);
   return (
     <View style={styles.row}>
-      <IconButton icon="chevron-left" label={`Previous ${unit}`} onPress={() => onChange(step(value, unit, -1))} />
+      <IconButton icon="chevron-left" filled label={`Previous ${unit}`} onPress={() => onChange(step(value, unit, -1))} />
       <View style={styles.middle}>
         <DateButton label={label(value, unit)} value={value} unit={unit} showLogged={showLogged} onPick={onChange} />
       </View>
       {canGoNext ? (
-        <IconButton icon="chevron-right" label={`Next ${unit}`} onPress={() => onChange(next)} />
+        <IconButton icon="chevron-right" filled label={`Next ${unit}`} onPress={() => onChange(next)} />
       ) : (
         <View style={styles.spacer} />
       )}

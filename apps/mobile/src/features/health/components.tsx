@@ -1,20 +1,20 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import {
   AppText,
   Button,
-  ErrorState,
+  FeatureCard,
   Icon,
   NutritionRing,
   ProgressBar,
   Surface,
-  type IconName,
 } from "@/components/ui";
 import { useHealthOwnership } from "@/database/profiles-context";
 import { useSettings } from "@/features/settings/use-settings";
 import { useActivityDay } from "@/features/today/queries";
-import { Space, type ColorToken } from "@/theme/tokens";
+import { useTheme } from "@/theme/theme-provider";
+import { Radius, Space, TouchTarget } from "@/theme/tokens";
 
 import { syncedAgo } from "./format";
 import { useHealthStatus, useHealthSync } from "./queries";
@@ -28,6 +28,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
  * is never added to burned calories or the food budget.
  */
 export function HealthTodayCard({ date }: { date: string }) {
+  const { colors } = useTheme();
   const settings = useSettings();
   const day = useActivityDay(date);
   const status = useHealthStatus();
@@ -47,7 +48,7 @@ export function HealthTodayCard({ date }: { date: string }) {
         </View>
         <AppText variant="bodySecondary">
           Health Connect holds one set of data for the whole phone, so only one
-          account imports it at a time.
+          profile imports it at a time.
         </AppText>
         <Button
           label="Health Connect settings"
@@ -79,37 +80,60 @@ export function HealthTodayCard({ date }: { date: string }) {
   } = settings.data;
 
   return (
-    <Surface hero style={styles.block}>
-      <View style={styles.day}>
-        <StepsRing
-          value={d?.steps ?? null}
-          goal={steps}
-          missing={why("Steps")}
-        />
-        <View style={styles.side}>
-          <GoalBar
-            label="Distance"
-            unit="km"
-            icon="map-marker-distance"
-            color="distance"
-            value={d?.distanceKm ?? null}
-            goal={distance}
-            format={(n) => String(Math.round(n * 10) / 10)}
-            missing={why("Distance")}
-          />
-          <GoalBar
-            label="Active energy"
-            unit="kcal"
-            icon="fire"
-            color="calories"
-            value={d?.activeKcal ?? null}
-            goal={active}
-            format={fmt}
-            missing={why("ActiveCaloriesBurned")}
-          />
+    <FeatureCard>
+      <View style={styles.head}>
+        <View style={styles.flex}>
+          <AppText variant="h3" color="onFeature" accessibilityRole="header">
+            Daily movement
+          </AppText>
+          <HealthStatusLine />
         </View>
+        {enabled ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={sync.isPending ? "Syncing" : "Sync now"}
+            accessibilityState={{
+              disabled: sync.isPending,
+              busy: sync.isPending,
+            }}
+            disabled={sync.isPending}
+            onPress={() => sync.mutate()}
+            style={({ pressed }) => [
+              styles.sync,
+              {
+                backgroundColor: colors.featureRaised,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            {sync.isPending ? (
+              <ActivityIndicator color={colors.lime} />
+            ) : (
+              <Icon name="sync" color="lime" />
+            )}
+          </Pressable>
+        ) : null}
       </View>
-      <AppText variant="caption">
+      <StepsRing value={d?.steps ?? null} goal={steps} missing={why("Steps")} />
+      <View style={styles.pair}>
+        <GoalStat
+          label="Distance"
+          unit="km"
+          value={d?.distanceKm ?? null}
+          goal={distance}
+          format={(n) => String(Math.round(n * 10) / 10)}
+          missing={why("Distance")}
+        />
+        <GoalStat
+          label="Active energy"
+          unit="kcal"
+          value={d?.activeKcal ?? null}
+          goal={active}
+          format={fmt}
+          missing={why("ActiveCaloriesBurned")}
+        />
+      </View>
+      <AppText variant="caption" color="onFeatureMuted" align="center">
         Active energy is for reference and isn’t added to your burned calories
         or food budget.
       </AppText>
@@ -120,28 +144,23 @@ export function HealthTodayCard({ date }: { date: string }) {
           onPress={() => router.push("/settings/daily-goals")}
           hitSlop={12}
         >
-          <AppText variant="bodySecondary" color="accent">
+          <AppText variant="label" color="lime" align="center">
             Set your missing daily goals
           </AppText>
         </Pressable>
       ) : null}
       {sync.isError ? (
-        <ErrorState
-          title="Sync failed"
-          message={sync.error instanceof Error ? sync.error.message : undefined}
-        />
+        <AppText
+          variant="bodySecondary"
+          color="featureWarning"
+          align="center"
+          accessibilityLiveRegion="polite"
+        >
+          Sync failed.{" "}
+          {sync.error instanceof Error ? sync.error.message : "Try again."}
+        </AppText>
       ) : null}
-      {enabled ? (
-        <Button
-          label={sync.isPending ? "Syncing…" : "Sync now"}
-          icon="sync"
-          variant="secondary"
-          onPress={() => sync.mutate()}
-          disabled={sync.isPending}
-          fullWidth
-        />
-      ) : null}
-    </Surface>
+    </FeatureCard>
   );
 }
 
@@ -171,8 +190,8 @@ function ConnectPrompt() {
   );
 }
 
-/** "Health Connect · Synced 5 min ago" above today's numbers, only while this account imports. */
-export function HealthStatusLine() {
+/** "Health Connect · Synced 5 min ago" on the dark card, only while this account imports. */
+function HealthStatusLine() {
   const settings = useSettings().data;
   const { isOwner } = useHealthOwnership();
   if (!settings?.healthConnectEnabled || !isOwner) return null;
@@ -184,11 +203,10 @@ export function HealthStatusLine() {
       onPress={() => router.push("/settings/health")}
       style={styles.status}
     >
-      <Icon name="heart-pulse" size={14} color="accent" />
-      <AppText variant="caption">
+      <AppText variant="caption" color="onFeatureMuted">
         Health Connect · {syncedAgo(settings.healthLastSyncAt)}
       </AppText>
-      <Icon name="chevron-right" size={14} color="textTertiary" />
+      <Icon name="chevron-right" size={14} color="onFeatureMuted" />
     </Pressable>
   );
 }
@@ -217,34 +235,52 @@ function StepsRing({
   goal: number;
   missing: string;
 }) {
-  const reached = value != null && goal > 0 && value >= goal;
   return (
     <View
+      style={styles.center}
       accessible
       accessibilityLabel={`Steps: ${spokenValue(value, goal, fmt, "", missing)}`}
     >
       <NutritionRing
         value={value ?? 0}
         target={goal}
-        color={reached ? "gold" : "activity"}
-        size={148}
-        stroke={13}
+        color="lime"
+        track="featureLine"
+        endDot="feature"
+        size={188}
+        stroke={12}
         center={
           <View style={styles.center}>
-            <Icon
-              name="shoe-print"
-              size={18}
-              color={reached ? "gold" : "activity"}
-            />
-            <AppText variant="h1" numeric maxFontSizeMultiplier={1.2}>
+            <AppText
+              variant="display"
+              color="onFeature"
+              numeric
+              maxFontSizeMultiplier={1.1}
+            >
               {value == null ? "—" : fmt(value)}
             </AppText>
             <AppText
-              variant="caption"
+              variant="bodyStrong"
+              color="lime"
               align="center"
-              maxFontSizeMultiplier={1.2}
+              maxFontSizeMultiplier={1.1}
             >
-              {value == null ? missing : goal > 0 ? `of ${fmt(goal)}` : "steps"}
+              {value != null && goal > 0 && value >= goal
+                ? "Goal reached"
+                : "steps"}
+            </AppText>
+            <AppText
+              variant="bodySecondary"
+              color="onFeatureMuted"
+              numeric
+              align="center"
+              maxFontSizeMultiplier={1.1}
+            >
+              {value == null
+                ? missing
+                : goal > 0
+                  ? `of ${fmt(goal)}`
+                  : "No goal set"}
             </AppText>
           </View>
         }
@@ -253,11 +289,10 @@ function StepsRing({
   );
 }
 
-function GoalBar({
+/** A figure under the ring, with its goal and a bar when there is one. */
+function GoalStat({
   label,
   unit,
-  icon,
-  color,
   value,
   goal,
   format,
@@ -265,8 +300,6 @@ function GoalBar({
 }: {
   label: string;
   unit: string;
-  icon: IconName;
-  color: ColorToken;
   value: number | null;
   /** 0 = no goal. */
   goal: number;
@@ -274,38 +307,40 @@ function GoalBar({
   /** Why there is no value. */
   missing: string;
 }) {
-  const reached = value != null && goal > 0 && value >= goal;
   return (
     <View
       style={styles.goal}
       accessible
       accessibilityLabel={`${label}: ${spokenValue(value, goal, format, unit, missing)}`}
     >
-      <View style={styles.goalHead}>
-        <Icon name={icon} size={14} color={color} />
-        <AppText variant="caption" style={styles.flex}>
-          {label}
-        </AppText>
-      </View>
       <View style={styles.goalValue}>
-        <AppText variant="metric" numeric>
+        <AppText variant="h2" color="onFeature" numeric>
           {value == null ? "—" : format(value)}
         </AppText>
-        <AppText variant="caption" numeric style={styles.shrink}>
-          {value == null
-            ? missing
-            : goal > 0
-              ? `/ ${format(goal)} ${unit}`
-              : unit}
-        </AppText>
+        {value == null ? null : (
+          <AppText variant="bodySecondary" color="onFeatureMuted" numeric>
+            {goal > 0 ? `of ${format(goal)} ${unit}` : unit}
+          </AppText>
+        )}
       </View>
-      {goal > 0 ? (
-        <ProgressBar
-          value={value ?? 0}
-          target={goal}
-          color={reached ? "gold" : color}
-          height={6}
-        />
+      <AppText
+        variant="bodySecondary"
+        color="onFeatureMuted"
+        align="center"
+        style={styles.stretch}
+      >
+        {value == null ? `${label} · ${missing}` : label}
+      </AppText>
+      {goal > 0 && value != null ? (
+        <View style={styles.bar}>
+          <ProgressBar
+            value={value}
+            target={goal}
+            color="lime"
+            track="featureLine"
+            height={6}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -313,21 +348,27 @@ function GoalBar({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  shrink: { flexShrink: 1 },
   center: { alignItems: "center" },
-  block: { gap: Space.lg },
-  // The numbers drop below the ring when large text leaves them no room.
-  day: {
+  head: {
     flexDirection: "row",
-    flexWrap: "wrap",
+    alignItems: "center",
+    gap: Space.md,
+    minHeight: TouchTarget,
+  },
+  sync: {
+    width: TouchTarget,
+    height: TouchTarget,
+    borderRadius: Radius.pill,
     alignItems: "center",
     justifyContent: "center",
-    gap: Space.xl,
   },
-  side: { flexGrow: 1, flexBasis: 130, gap: Space.lg },
-  goal: { gap: Space.xs },
-  goalHead: { flexDirection: "row", alignItems: "center", gap: Space.xs },
+  // One above the other when large text leaves no room side by side.
+  pair: { flexDirection: "row", flexWrap: "wrap", gap: Space.lg },
+  goal: { flexGrow: 1, flexBasis: 130, alignItems: "center", gap: 2 },
   goalValue: { flexDirection: "row", alignItems: "baseline", gap: Space.xs },
+  bar: { alignSelf: "stretch", marginTop: Space.xs },
+  // Full width: sized to its own text, Android can round down and drop the last word.
+  stretch: { alignSelf: "stretch" },
   status: { flexDirection: "row", alignItems: "center", gap: Space.xs },
   connect: {
     flexDirection: "row",

@@ -13,6 +13,8 @@ export function NutritionRing({
   value,
   target,
   color = 'calories',
+  track = 'surfaceMuted',
+  endDot,
   size = 160,
   stroke = 12,
   center,
@@ -21,6 +23,10 @@ export function NutritionRing({
   value: number;
   target: number;
   color?: ColorToken;
+  /** The unfilled part. */
+  track?: ColorToken;
+  /** Marks where the arc ends with a small dot in this colour. */
+  endDot?: ColorToken;
   size?: number;
   stroke?: number;
   center?: ReactNode;
@@ -36,6 +42,11 @@ export function NutritionRing({
     anim.value = withTiming(progress, { duration: 500, easing: Easing.out(Easing.cubic) });
   }, [progress, anim]);
   const arcProps = useAnimatedProps(() => ({ strokeDashoffset: c * (1 - anim.value) }));
+  // The arc starts at the top and runs clockwise.
+  const dotProps = useAnimatedProps(() => {
+    const a = 2 * Math.PI * anim.value - Math.PI / 2;
+    return { cx: size / 2 + r * Math.cos(a), cy: size / 2 + r * Math.sin(a) };
+  });
 
   return (
     <View
@@ -44,7 +55,7 @@ export function NutritionRing({
       accessibilityValue={{ min: 0, max: Math.round(target), now: Math.round(value) }}
       style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surfaceMuted} strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors[track]} strokeWidth={stroke} fill="none" />
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
@@ -57,6 +68,7 @@ export function NutritionRing({
           animatedProps={arcProps}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
+        {endDot && progress > 0 ? <AnimatedCircle r={stroke * 0.28} fill={colors[endDot]} animatedProps={dotProps} /> : null}
       </Svg>
       <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
         {center}
@@ -65,6 +77,4 @@ export function NutritionRing({
   );
 }
 
-const styles = StyleSheet.create({
-  center: { alignItems: 'center', justifyContent: 'center' },
-});
+const styles = StyleSheet.create({ center: { alignItems: 'center', justifyContent: 'center' } });

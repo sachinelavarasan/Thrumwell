@@ -39,19 +39,20 @@ export function WorkoutList({
   withDate?: boolean;
 }) {
   return (
-    <Surface padded={false}>
+    <View>
       {workouts.map((w, i) => (
         <ListRow
           key={w.id}
           icon={isTrackedWorkout(w) ? 'map-marker-path' : w.type === 'cardio' ? 'run' : 'dumbbell'}
-          iconColor={w.type === 'cardio' ? 'coral' : 'activity'}
+          iconColor="accent"
           title={workoutTitle(w)}
           subtitle={`${workoutWhen(w, withDate)} · ${workoutSubtitle(w)}`}
           onPress={() => onOpen(w.id)}
+          flush
           last={i === workouts.length - 1}
         />
       ))}
-    </Surface>
+    </View>
   );
 }
 

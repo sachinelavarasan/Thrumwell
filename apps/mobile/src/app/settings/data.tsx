@@ -215,7 +215,7 @@ function EraseCard() {
       <AppText variant="h3">Erase all data</AppText>
       <AppText variant="bodySecondary">
         {shared
-          ? `Deletes ${accounts!.activeProfile.name}’s profile, diary, workouts, weight, photos and reminders and starts this account over. Other accounts and the AI setup they share aren’t touched. The built-in food and exercise databases stay.`
+          ? `Deletes ${accounts!.activeProfile.name}’s details, diary, goals, workouts, weight, photos and reminders and starts this profile over. Other profiles and the AI setup they share aren’t touched. The built-in food and exercise databases stay.`
           : 'Deletes your profile, diary, workouts, weight, photos, reminders and AI token from this phone and starts over. The built-in food and exercise databases stay.'}
       </AppText>
       {clear.isError ? <ErrorState title="Couldn’t erase everything" message="Try again." /> : null}

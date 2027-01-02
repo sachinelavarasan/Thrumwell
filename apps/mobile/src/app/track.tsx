@@ -24,6 +24,7 @@ import {
 } from '@/features/tracking/session';
 import { useSaveCardio } from '@/features/workouts/queries';
 import { healthBetween } from '@/services/health/health-connect';
+import { countsInBackground } from '@/services/step-counter';
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, Space } from '@/theme/tokens';
 
@@ -89,8 +90,11 @@ export default function TrackScreen() {
         <>
           <AppText variant="bodySecondary">
             GPS records your time, distance and pace — it keeps going with the screen off, and a notification shows while
-            tracking. Steps are counted while Thrumwell is open; with Health Connect, the whole session’s steps are added when you
-            finish. Sessions of at least a minute are saved.
+            tracking.{' '}
+            {countsInBackground
+              ? 'Steps are counted the whole way.'
+              : 'Steps are counted while Thrumwell is open; with Health Connect, the whole session’s steps are added when you finish.'}{' '}
+            Sessions of at least a minute are saved.
           </AppText>
           {notice ? (
             <AppText variant="bodySecondary" color="warning" accessibilityLiveRegion="polite">
@@ -99,8 +103,8 @@ export default function TrackScreen() {
           ) : null}
           {live.otherAccountSession ? (
             <Surface muted style={styles.card}>
-              <AppText variant="bodyStrong">Another account is tracking</AppText>
-              <AppText variant="bodySecondary">Finish or discard it from that account first.</AppText>
+              <AppText variant="bodyStrong">Another profile is tracking</AppText>
+              <AppText variant="bodySecondary">Finish or discard it from that profile first.</AppText>
             </Surface>
           ) : (
             <>
@@ -196,7 +200,7 @@ function LiveView({ onSaved, onEnded }: { onSaved: (s: Saved) => void; onEnded: 
           avgHeartRate,
           notes:
             steps != null
-              ? `Tracked live · ${fmt(steps)} steps${stepsSource === 'health' ? ' (Health Connect)' : ' (while the app was open)'}`
+              ? `Tracked live · ${fmt(steps)} steps${stepsSource === 'health' ? ' (Health Connect)' : f.screenOffSteps ? '' : ' (while the app was open)'}`
               : 'Tracked live',
           bodyweightKg: repos.profile.currentWeightKg() ?? repos.settings.get('defaultBodyweightKg'),
         },
@@ -410,7 +414,7 @@ function SavedSummary({ saved }: { saved: Saved }) {
         {saved.avgHeartRate != null ? ` · avg ${saved.avgHeartRate} bpm` : ''}
       </AppText>
       {f.route.flat().length >= 2 ? <RouteMap route={f.route} height={200} /> : null}
-      {saved.stepsSource === 'sensor' ? (
+      {saved.stepsSource === 'sensor' && !f.screenOffSteps ? (
         <AppText variant="caption">
           Steps were counted while Thrumwell was open. Connect Health Connect to include screen-off steps.
         </AppText>

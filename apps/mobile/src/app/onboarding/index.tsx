@@ -41,7 +41,7 @@ export default function WelcomeScreen() {
           <Button label="Get started" onPress={() => router.push('/onboarding/body')} fullWidth />
           <Button label="Restore from a backup" variant="ghost" onPress={() => router.push('/restore')} fullWidth />
           {hasOtherProfiles ? (
-            <Button label="Switch account" variant="ghost" onPress={() => router.push('/settings/profiles')} fullWidth />
+            <Button label="Switch profile" variant="ghost" onPress={() => router.push('/settings/profiles')} fullWidth />
           ) : null}
         </View>
       </View>

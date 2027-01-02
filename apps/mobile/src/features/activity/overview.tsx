@@ -189,7 +189,7 @@ export function DistanceTrend({ moves }: { moves: RecentMoves }) {
       <SectionHeader
         title={moves.kind === "run" ? "Run distance" : "Walk distance"}
       />
-      <Surface style={styles.tight}>
+      <View style={styles.tight}>
         <AppText variant="bodySecondary">
           Last {rows.length} {noun}s, km
         </AppText>
@@ -215,9 +215,7 @@ export function DistanceTrend({ moves }: { moves: RecentMoves }) {
                   style={[
                     styles.bar,
                     {
-                      backgroundColor: latest
-                        ? colors.distance
-                        : `${colors.distance}73`,
+                      backgroundColor: latest ? colors.accent : colors.distance,
                     },
                   ]}
                 />
@@ -233,7 +231,7 @@ export function DistanceTrend({ moves }: { moves: RecentMoves }) {
             );
           })}
         </View>
-      </Surface>
+      </View>
     </View>
   );
 }

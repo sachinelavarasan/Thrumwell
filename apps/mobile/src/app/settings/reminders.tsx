@@ -31,8 +31,8 @@ export default function RemindersScreen() {
         <View style={styles.accountNote}>
           <Icon name="account-switch-outline" size={16} color="textSecondary" />
           <AppText variant="caption" style={styles.flexText}>
-            These are {shared}’s reminders. Only the account in use gets reminders: switching accounts swaps in that
-            account’s reminders.
+            These are {shared}’s reminders. Only the profile in use gets reminders: switching profiles swaps in that
+            profile’s reminders.
           </AppText>
         </View>
       ) : null}

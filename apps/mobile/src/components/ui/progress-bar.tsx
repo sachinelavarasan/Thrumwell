@@ -13,12 +13,14 @@ export function ProgressBar({
   value,
   target,
   color = 'accent',
+  track = 'surfaceMuted',
   height = 6,
   accessibilityLabel,
 }: {
   value: number;
   target: number;
   color?: ColorToken;
+  track?: ColorToken;
   height?: number;
   accessibilityLabel?: string;
 }) {
@@ -39,7 +41,7 @@ export function ProgressBar({
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: Math.round(target), now: Math.round(value) }}
-      style={[styles.track, { height, backgroundColor: colors.surfaceMuted }]}>
+      style={[styles.track, { height, backgroundColor: colors[track] }]}>
       <Animated.View
         style={[
           styles.fill,
