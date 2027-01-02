@@ -16,8 +16,10 @@ import { AppTasks } from '@/features/background/app-tasks';
 import { useOnboarded, useProfile } from '@/features/profile/queries';
 import { LiveTrackingProvider } from '@/features/tracking/live-tracking';
 import { QueryProvider } from '@/query/client';
+import { dropOldLink, takeHeldLink } from '@/services/held-link';
 import { startConnectivityMonitor } from '@/services/network/connectivity';
 import { clearAllReminders } from '@/services/notifications/reminders';
+import { saveWidget } from '@/services/today-widget';
 import { useAppFonts } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
@@ -55,8 +57,23 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
     router.replace(onboarded.data ? '/' : '/onboarding');
   }, [resolved, redirectAfterSwitch, onboarded.data, onRedirectHandled]);
 
+  // A widget tap that had to wait for the profile list or PIN screen.
+  const linkChecked = useRef(false);
   useEffect(() => {
-    if (onboarded.data === false) void clearAllReminders().catch(() => {});
+    if (!resolved || redirectAfterSwitch || linkChecked.current) return;
+    linkChecked.current = true;
+    const link = takeHeldLink();
+    if (!link || !onboarded.data) return;
+    // The router may have kept the link too: start from Today so it opens once, with Today behind it.
+    router.replace('/');
+    router.push(link);
+  }, [resolved, redirectAfterSwitch, onboarded.data]);
+  useEffect(() => dropOldLink, []);
+
+  useEffect(() => {
+    if (onboarded.data !== false) return;
+    void clearAllReminders().catch(() => {});
+    saveWidget({ state: 'empty' });
   }, [onboarded.data]);
 
   useEffect(() => {

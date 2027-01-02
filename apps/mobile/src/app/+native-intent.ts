@@ -1,4 +1,5 @@
 import { firstMount } from '@/services/first-mount';
+import { holdLink } from '@/services/held-link';
 
 /**
  * The link that opened the app, before the router handles it. On a cold start
@@ -7,6 +8,7 @@ import { firstMount } from '@/services/first-mount';
  * mounted yet" (expo-router 57, still so in 57.0.32). So the first link waits.
  */
 export async function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
+  holdLink(path);
   if (initial) await firstMount();
   return path;
 }

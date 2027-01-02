@@ -1,0 +1,11 @@
+<resources>
+  <string name="today_widget_name">Today</string>
+  <string name="today_widget_description">Calories left, protein, and a shortcut to log food.</string>
+  <!-- The app's feature card (theme/tokens.ts). -->
+  <color name="today_widget_card">#112D20</color>
+  <color name="today_widget_track">#2E5940</color>
+  <color name="today_widget_text">#FFFFFF</color>
+  <color name="today_widget_muted">#C4D5C5</color>
+  <color name="today_widget_lime">#DBF494</color>
+  <color name="today_widget_warning">#F2B27E</color>
+</resources>

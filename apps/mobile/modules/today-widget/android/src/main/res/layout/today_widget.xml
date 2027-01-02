@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The texts here are what the widget picker shows as a preview. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/today_widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/today_widget_card"
+  android:clipToOutline="true"
+  android:gravity="center_vertical"
+  android:orientation="vertical"
+  android:paddingHorizontal="16dp"
+  android:paddingVertical="12dp">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/today_widget_value"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="1,140"
+        android:textColor="@color/today_widget_text"
+        android:textSize="32sp"/>
+
+      <TextView
+        android:id="@+id/today_widget_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:maxLines="2"
+        android:text="kcal left"
+        android:textColor="@color/today_widget_lime"
+        android:textSize="14sp"/>
+    </LinearLayout>
+
+    <TextView
+      android:id="@+id/today_widget_log"
+      android:layout_width="wrap_content"
+      android:layout_height="48dp"
+      android:background="@drawable/today_widget_button"
+      android:contentDescription="Log food"
+      android:fontFamily="sans-serif-medium"
+      android:gravity="center"
+      android:paddingHorizontal="16dp"
+      android:text="+ Log"
+      android:textColor="@color/today_widget_card"
+      android:textSize="14sp"/>
+  </LinearLayout>
+
+  <LinearLayout
+    android:id="@+id/today_widget_protein"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/today_widget_protein_text"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:maxLines="1"
+      android:text="Protein 60 of 145 g"
+      android:textColor="@color/today_widget_muted"
+      android:textSize="12sp"/>
+
+    <ProgressBar
+      android:id="@+id/today_widget_protein_bar"
+      style="?android:attr/progressBarStyleHorizontal"
+      android:layout_width="match_parent"
+      android:layout_height="6dp"
+      android:layout_marginTop="4dp"
+      android:importantForAccessibility="no"
+      android:max="100"
+      android:progress="41"
+      android:progressDrawable="@drawable/today_widget_bar"/>
+  </LinearLayout>
+</LinearLayout>

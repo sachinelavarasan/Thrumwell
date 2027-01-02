@@ -60,6 +60,12 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
       ],
     },
     {
+      title: 'Home screen widget (optional)',
+      paragraphs: [
+        "If you add the widget, anyone who can see your home screen can see today's calories left and protein for the profile used last. They stay hidden while that profile has a PIN.",
+      ],
+    },
+    {
       title: 'Permissions',
       paragraphs: [
         'Camera: to photograph meals and scan barcodes. Location and physical activity: for live walk and run tracking, as above. Notifications: for the reminders you turn on, the live tracking notification and the end of a rest between sets, scheduled on the phone. Alarms & reminders (optional): so those arrive on time. Health Connect: as above. Photos you pick come through the system photo picker, so Thrumwell does not ask for access to your storage.',

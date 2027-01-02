@@ -32,6 +32,7 @@ import { useCurrentWeightKg, useGoal, useProfile } from '@/features/profile/quer
 import { useWeighIns } from '@/features/progress/queries';
 import { useReminders } from '@/features/reminders/queries';
 import { useSettings } from '@/features/settings/use-settings';
+import { addWidget, canAddWidget } from '@/services/today-widget';
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, Space } from '@/theme/tokens';
 
@@ -179,6 +180,16 @@ function Preferences() {
         subtitle={units}
         onPress={() => router.push('/settings/units')}
       />
+      {canAddWidget() ? (
+        <ListRow
+          flush
+          title="Home screen widget"
+          icon="widgets-outline"
+          iconColor="accent"
+          subtitle="Calories left, protein and quick logging"
+          onPress={addWidget}
+        />
+      ) : null}
       <ListRow
         flush
         title="Profiles"
