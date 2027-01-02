@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { foodLogs } from '../schema.js';
+import { foodLogs, type MealType } from '../schema.js';
 import { seedFoodDatabase, seedFoodId } from '../seed/seed.js';
 import { openMigratedDb } from '../test/memory-db.js';
-import { createDiaryRepository, itemFromFood, type LogItemInput } from './diary.js';
+import { createDiaryRepository, foodKey, itemFromFood, type LogItemInput } from './diary.js';
 import { createFoodRepository } from './foods.js';
 import { createTemplateRepository } from './templates.js';
 
@@ -126,5 +126,40 @@ describe('saved meals (templates)', () => {
     const { templates } = setup();
     expect(() => templates.createFromMeal('Nothing', DAY, 'dinner')).toThrow(/at least one item/);
     expect(() => templates.create({ name: '  ', items: [] })).toThrow(/name/);
+  });
+});
+
+describe('quick logging reads', () => {
+  const log = (s: ReturnType<typeof setup>, localDate: string, eatenAt: number, mealType: MealType, ...items: [string, number, string][]) =>
+    s.diary.addEntry({ localDate, eatenAt, mealType, source: 'manual', items: items.map(([slug, q, u]) => itemFromFood(s.food(slug), q, u)) });
+
+  it('remembers the latest different portions of a food, newest first', () => {
+    const s = setup();
+    log(s, '2026-12-07', 1, 'breakfast', ['idli', 5, 'piece']);
+    log(s, '2026-12-08', 2, 'breakfast', ['idli', 2, 'piece']);
+    log(s, '2026-12-09', 3, 'breakfast', ['idli', 100, 'g'], ['sambar', 1, 'bowl']);
+    log(s, '2026-12-10', 4, 'dinner', ['idli', 2, 'piece']);
+    const portions = s.diary.recentPortions(2);
+    expect(portions.get(foodKey(seedFoodId('idli')))).toEqual([{ quantity: 2, unit: 'piece' }, { quantity: 100, unit: 'g' }]);
+    expect(portions.get(foodKey(seedFoodId('sambar')))).toEqual([{ quantity: 1, unit: 'bowl' }]);
+    expect(portions.has(foodKey(seedFoodId('chapati')))).toBe(false);
+  });
+
+  it('groups earlier meals by their foods and keeps the latest portions', () => {
+    const s = setup();
+    log(s, '2026-11-10', 1, 'breakfast', ['chapati', 2, 'piece']); // 31 days before: too old
+    log(s, '2026-12-08', 2, 'breakfast', ['idli', 3, 'piece'], ['sambar', 1, 'bowl']);
+    log(s, '2026-12-09', 3, 'breakfast', ['dosa-masala', 1, 'piece']);
+    // The same foods, in two entries and the other order.
+    log(s, '2026-12-10', 4, 'breakfast', ['sambar', 2, 'bowl']);
+    log(s, '2026-12-10', 5, 'breakfast', ['idli', 4, 'piece']);
+    log(s, '2026-12-10', 6, 'dinner', ['chapati', 2, 'piece']);
+    log(s, DAY, 7, 'breakfast', ['chapati', 1, 'piece']); // the day itself is not "previous"
+    const meals = s.diary.previousMeals('breakfast', DAY);
+    expect(meals.map((m) => [m.localDate, m.count, m.items.map((i) => i.quantity)])).toEqual([
+      ['2026-12-10', 2, [2, 4]],
+      ['2026-12-09', 1, [1]],
+    ]);
+    expect(s.diary.previousMeals('snack', DAY)).toEqual([]);
   });
 });

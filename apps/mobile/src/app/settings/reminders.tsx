@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ErrorState, Icon, LoadingState, Surface } from '@/components/ui';
+import { AppText, Button, ErrorState, Icon, ListRow, LoadingState, Surface } from '@/components/ui';
 import { useOptionalProfiles } from '@/database/profiles-context';
 import { PermissionDeniedError, useReminders, useUpdateReminder } from '@/features/reminders/queries';
+import { needsAlarmAccess, openAlarmSettings } from '@/features/workouts/alarm-access';
 import { formatReminderTime, REMINDER_COPY, REMINDER_TIME_PRESETS } from '@/services/notifications/reminders';
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, Space } from '@/theme/tokens';
@@ -64,6 +65,17 @@ export default function RemindersScreen() {
           />
         ))
       )}
+      {needsAlarmAccess() ? (
+        <Surface padded={false}>
+          <ListRow
+            icon="alarm"
+            title="On-time alerts"
+            subtitle="Allow Alarms & reminders in Android settings, so reminders and the rest timer aren’t delayed"
+            onPress={openAlarmSettings}
+            last
+          />
+        </Surface>
+      ) : null}
     </ScreenContainer>
   );
 }

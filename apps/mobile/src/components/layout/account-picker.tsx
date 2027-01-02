@@ -1,8 +1,8 @@
-import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 
 import { AccountLeaf, AuthShell } from '@/components/layout/auth-shell';
+import { appReady } from '@/components/layout/launch';
 import { AppText, BrandMark, Button, Icon, InputField, leafCorners, PressableScale, Reveal } from '@/components/ui';
 import type { AppProfile } from '@/database/profiles';
 import { useProfiles } from '@/database/profiles-context';
@@ -18,7 +18,7 @@ export function AccountPicker() {
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    void SplashScreen.hideAsync();
+    appReady();
   }, []);
 
   return (

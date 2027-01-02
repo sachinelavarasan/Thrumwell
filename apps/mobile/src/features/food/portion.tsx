@@ -8,7 +8,7 @@ import { Space } from '@/theme/tokens';
 
 import { parsePositive } from './format';
 
-const MAX_GRAMS = 5000;
+export const MAX_GRAMS = 5000;
 
 /** Units a food can be logged in: its serving unit (if any) and the user's weight unit. */
 export function unitsFor(food: Pick<FoodRecord, 'servingUnit'>, weight: FoodWeightUnit = 'g'): string[] {

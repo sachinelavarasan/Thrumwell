@@ -45,8 +45,12 @@ export interface PeriodSummary {
   loggingConsistency: number;
   /** Averages over logged days only — unlogged days aren't zero-calorie days. */
   average: MacroAverages | null;
-  /** Logged days with calories within ±10% of the target. */
+  /** Logged days with calories within ±10% of that day's own target. */
   daysOnTarget: number;
+  /** Logged days whose target is known: the days `daysOnTarget` is counted from. */
+  daysWithTarget: number;
+  /** Mean target of the logged days, to hold `average` against. Null unless every one is known. */
+  averageTargets: Targets | null;
   totalCalories: number;
   totalBurnedKcal: number;
   workouts: number;
@@ -97,12 +101,11 @@ export function summarizePeriod(input: {
   to: string;
   today: string;
   days: readonly DayData[];
-  targets: Targets | null;
-  /** Calorie target of one day, when days differ (workout / rest). Defaults to `targets.calories`. */
-  calorieTargetFor?: (localDate: string) => number;
+  /** The targets that applied on a day; null when there were none or they aren't known. */
+  targetsFor: (localDate: string) => Targets | null;
   weighIns?: readonly (TrendInput & { localDate: string })[];
 }): PeriodSummary {
-  const { from, to, today, targets } = input;
+  const { from, to, today } = input;
   const days = input.days.filter((d) => d.localDate >= from && d.localDate <= to && d.localDate <= today);
   const logged = days.filter((d) => d.meals > 0 || d.calories > 0);
   const sum = (rows: readonly DayData[], k: keyof MacroAverages) => rows.reduce((n, d) => n + d[k], 0);
@@ -115,6 +118,11 @@ export function summarizePeriod(input: {
         fiberG: r1(sum(logged, 'fiberG') / logged.length),
       }
     : null;
+  const rated = logged.flatMap((day) => {
+    const targets = input.targetsFor(day.localDate);
+    return targets && targets.calories > 0 ? [{ day, targets }] : [];
+  });
+  const meanTarget = (k: keyof Targets) => Math.round(rated.reduce((n, r) => n + r.targets[k], 0) / rated.length);
   const workoutDays = days.filter((d) => d.workouts > 0).length;
   const elapsed = days.length;
   return {
@@ -124,7 +132,18 @@ export function summarizePeriod(input: {
     daysLogged: logged.length,
     loggingConsistency: elapsed ? logged.length / elapsed : 0,
     average,
-    daysOnTarget: targets ? logged.filter((d) => isOnTarget(d.calories, input.calorieTargetFor?.(d.localDate) ?? targets.calories)).length : 0,
+    daysOnTarget: rated.filter((r) => isOnTarget(r.day.calories, r.targets.calories)).length,
+    daysWithTarget: rated.length,
+    averageTargets:
+      rated.length > 0 && rated.length === logged.length
+        ? {
+            calories: meanTarget('calories'),
+            proteinG: meanTarget('proteinG'),
+            carbsG: meanTarget('carbsG'),
+            fatG: meanTarget('fatG'),
+            fiberG: meanTarget('fiberG'),
+          }
+        : null,
     totalCalories: Math.round(sum(days, 'calories')),
     totalBurnedKcal: Math.round(days.reduce((n, d) => n + d.burnedKcal, 0)),
     workouts: days.reduce((n, d) => n + d.workouts, 0),

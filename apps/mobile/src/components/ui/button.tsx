@@ -1,9 +1,10 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
 import { Radius, Space, TouchTarget, type ColorToken } from '@/theme/tokens';
 
 import { Icon, type IconName } from './icon';
+import { PressableScale } from './motion';
 import { AppText } from './text';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -36,30 +37,29 @@ export function Button({
   fullWidth,
   accessibilityHint,
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const { colors, ink } = useTheme();
   const s = STYLE[variant];
   const inactive = disabled || loading;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [
+      outerStyle={fullWidth && styles.full}
+      style={[
         styles.base,
-        fullWidth && styles.full,
         {
           backgroundColor: s.bg ? colors[s.bg] : 'transparent',
           borderColor: s.border ? colors[s.border] : 'transparent',
-          opacity: inactive ? 0.45 : pressed ? 0.75 : 1,
-          transform: [{ scale: pressed && !inactive ? 0.98 : 1 }],
+          opacity: inactive ? 0.45 : 1,
         },
       ]}>
       <View style={styles.row}>
         {loading ? (
-          <ActivityIndicator color={colors[s.fg]} size="small" />
+          <ActivityIndicator color={ink[s.fg]} size="small" />
         ) : icon ? (
           <Icon name={icon} size={20} color={s.fg} />
         ) : null}
@@ -67,7 +67,7 @@ export function Button({
           {label}
         </AppText>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

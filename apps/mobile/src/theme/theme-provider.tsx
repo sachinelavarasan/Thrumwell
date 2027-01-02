@@ -1,18 +1,29 @@
-import { createContext, use, useMemo, type ReactNode } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { createContext, use, type ReactNode } from 'react';
+import type { ViewStyle } from 'react-native';
 
-import { Colors, type Palette } from './tokens';
+import { Card, Colors, Ink, type Palette } from './tokens';
 
 interface ThemeValue {
+  /** Surfaces, and fills such as bars, rings and dots. */
   colors: Palette;
-  scheme: 'dark';
+  /** The same tokens for text and icons. */
+  ink: Palette;
+  /** What lifts a card off the page. */
+  card: ViewStyle;
 }
 
+const THEME: ThemeValue = { colors: Colors, ink: Ink, card: Card };
 const ThemeContext = createContext<ThemeValue | null>(null);
 
-/** The app has a single dark theme; the provider keeps `useTheme()` as the one way to read colors. */
+/** The app has a single light theme; the provider keeps `useTheme()` as the one way to read colours. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const value = useMemo<ThemeValue>(() => ({ colors: Colors, scheme: 'dark' }), []);
-  return <ThemeContext value={value}>{children}</ThemeContext>;
+  return (
+    <ThemeContext value={THEME}>
+      <StatusBar style="dark" />
+      {children}
+    </ThemeContext>
+  );
 }
 
 export function useTheme(): ThemeValue {

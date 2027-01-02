@@ -69,14 +69,8 @@ function TrackHero() {
   const [kind, setKind] = useState<TrackKind>('walk');
   const noun = KIND_LABEL[kind].toLowerCase();
   return (
-    <Surface style={[styles.card, { backgroundColor: colors.accentMuted }]}>
-      <View style={styles.head}>
-        <Icon name="map-marker-path" size={18} color="accent" />
-        <AppText variant="label" color="accent" style={styles.flex}>
-          Live tracking
-        </AppText>
-      </View>
-      <AppText variant="h1">Ready for a {noun}?</AppText>
+    <Surface style={[styles.card, { backgroundColor: colors.accentMuted, borderColor: 'transparent', boxShadow: 'none' }]}>
+      <AppText variant="h2">Ready for a {noun}?</AppText>
       <SegmentedControl accessibilityLabel="Walk or run" value={kind} options={KINDS} onChange={setKind} />
       <Button
         label={`Start ${noun}`}
@@ -93,8 +87,7 @@ function TrackHero() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { gap: Space.lg, padding: Space.xl },
-  head: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  card: { gap: Space.lg },
   live: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   dot: { width: 10, height: 10, borderRadius: 5 },
 });

@@ -13,12 +13,12 @@ export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
  * Controls that are icon-only carry their own accessibilityLabel.
  */
 export function Icon({ name, size = 22, color = 'text' }: { name: IconName; size?: number; color?: ColorToken }) {
-  const { colors } = useTheme();
+  const { ink } = useTheme();
   return (
     <MaterialCommunityIcons
       name={name}
       size={size}
-      color={colors[color]}
+      color={ink[color]}
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"

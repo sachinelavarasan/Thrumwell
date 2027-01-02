@@ -1,4 +1,4 @@
-import { itemFromFood, type CustomFoodInput, type FoodRecord, type MealType } from '@thrumwell/db';
+import { itemFromFood, type CustomFoodInput, type FoodLogSource, type FoodRecord, type LogItemInput, type MealType } from '@thrumwell/db';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useRepositories } from '@/database/context';
@@ -16,6 +16,8 @@ export const foodKeys = {
   week: (from: string, to: string) => ['diary', 'week', from, to] as const,
   streak: (today: string) => ['diary', 'streak', today] as const,
   item: (id: string) => ['diary', 'item', id] as const,
+  portions: ['diary', 'portions'] as const,
+  previousMeals: (meal: MealType, before: string) => ['diary', 'previous-meals', meal, before] as const,
   food: ['food'] as const,
   search: (q: string) => ['food', 'search', q] as const,
   detail: (id: string) => ['food', 'detail', id] as const,
@@ -61,6 +63,18 @@ export function useDiaryWeek(from: string, to: string) {
 export function useLoggingStreak(today: string) {
   const { diary } = useRepositories();
   return useQuery({ queryKey: foodKeys.streak(today), queryFn: () => diary.loggingStreak(today) });
+}
+
+/** The last portions each food and product was logged in. */
+export function useRecentPortions() {
+  const { diary } = useRepositories();
+  return useQuery({ queryKey: foodKeys.portions, queryFn: () => diary.recentPortions() });
+}
+
+/** Earlier meals of this type that can be logged again. */
+export function usePreviousMeals(mealType: MealType, before: string) {
+  const { diary } = useRepositories();
+  return useQuery({ queryKey: foodKeys.previousMeals(mealType, before), queryFn: () => diary.previousMeals(mealType, before) });
 }
 
 export function useLogItem(id: string) {
@@ -133,6 +147,29 @@ export function useLogFood() {
         items: [itemFromFood(v.food, v.quantity, v.unit)],
       }),
     onSuccess: invalidate,
+  });
+}
+
+/** Log several foods as one entry. */
+export function useLogItems() {
+  const { diary, templates } = useRepositories();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: MealTarget & { items: readonly LogItemInput[]; source: FoodLogSource; templateIds: readonly string[] }) => {
+      const id = diary.addEntry({
+        localDate: v.localDate,
+        eatenAt: eatenAtFor(v.localDate),
+        mealType: v.mealType,
+        source: v.source,
+        items: v.items,
+      });
+      templates.markUsed(v.templateIds);
+      return id;
+    },
+    onSuccess: () =>
+      Promise.all(
+        [foodKeys.diary, foodKeys.food, foodKeys.templates, ['products']].map((queryKey) => qc.invalidateQueries({ queryKey })),
+      ),
   });
 }
 

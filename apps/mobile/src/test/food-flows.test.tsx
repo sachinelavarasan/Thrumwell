@@ -62,7 +62,7 @@ describe('food diary', () => {
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/food', wrapper: Wrapper });
 
-    expect(await screen.findByText('Today')).toBeTruthy();
+    expect(await screen.findByText(/^Today, /)).toBeTruthy();
     const target = handle.repositories.profile.getGoal()!.calorieTarget;
     expect(await screen.findByLabelText(`Eaten 0 of ${target} kilocalories`)).toBeTruthy();
     for (const m of ['Breakfast', 'Lunch', 'Dinner', 'Snacks']) expect(screen.getByText(m)).toBeTruthy();
@@ -139,8 +139,8 @@ describe('food diary', () => {
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/food', wrapper: Wrapper });
 
-    fireEvent.press(await screen.findByRole('button', { name: 'Previous day' }));
-    expect(await screen.findByText('Yesterday')).toBeTruthy();
+    fireEvent.press(await screen.findByRole('button', { name: /^Yesterday, / }));
+    expect(await screen.findByText(/^Yesterday, /)).toBeTruthy();
     fireEvent.press(await screen.findByRole('button', { name: 'Copy breakfast to today' }));
 
     expect(await screen.findByText('Breakfast copied to today.')).toBeTruthy();
@@ -226,6 +226,55 @@ describe('diary layout', () => {
     const day = new Date(2026, 11, 19, 8, 20).getTime();
     expect(mealTime(summary('2026-12-19', day))).toMatch(/^8:20\sAM$/);
     expect(mealTime(summary('2026-12-19', day + 2 * 86_400_000))).toBeNull();
+  });
+});
+
+describe('Food sections', () => {
+  it('logs from Foods and returns to the diary with the new entry', async () => {
+    const handle = onboardedDb();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/food', wrapper: Wrapper });
+
+    fireEvent.press(await screen.findByRole('radio', { name: 'Foods' }));
+    fireEvent.changeText(await screen.findByLabelText('Search foods'), 'idly');
+    fireEvent.press(await screen.findByText('Idli'));
+    fireEvent.press(await screen.findByRole('button', { name: /^Add to (breakfast|lunch|dinner|snacks)$/ }));
+    expect(await screen.findByText('1 piece · 40 g')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Diary' }).props.accessibilityState).toMatchObject({ checked: true });
+  });
+
+  it('says which day it adds to when the diary is on another day', async () => {
+    const handle = onboardedDb();
+    const past = shiftDate(todayLocal(), -1);
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: `/food?date=${past}&tab=foods`, wrapper: Wrapper });
+
+    expect(await screen.findByText('Adding to Yesterday, the day open in your diary.')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Search foods'), 'idly');
+    fireEvent.press(await screen.findByText('Idli'));
+    fireEvent.press(await screen.findByRole('button', { name: /^Add to (breakfast|lunch|dinner|snacks)$/ }));
+    await waitFor(() => expect(handle.repositories.diary.day(past).itemCount).toBe(1));
+    expect(await screen.findByText(/^Yesterday, /)).toBeTruthy();
+  });
+
+  it('lists saved meals with their foods, and explains an empty list', async () => {
+    const handle = onboardedDb();
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/food?tab=meals', wrapper: Wrapper });
+    expect(await screen.findByText('No saved meals yet')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Open diary' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Add food to breakfast' }));
+    expect(await screen.findByLabelText('Search foods')).toBeTruthy();
+  });
+
+  it('opens a saved meal from Meals', async () => {
+    const handle = onboardedDb();
+    const item = itemFromFood(handle.repositories.foods.get(seedFoodId('idli'))!, 3, 'piece');
+    handle.repositories.templates.create({ name: 'Quick idlis', items: [item] });
+    const { Wrapper } = createWrapper(handle);
+    renderRouter(routes, { initialUrl: '/food?tab=meals', wrapper: Wrapper });
+    fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^Quick idlis, ${item.calories} kcal, .+ Idli$`) }));
+    expect(await screen.findByRole('button', { name: /^Log to / })).toBeTruthy();
   });
 });
 

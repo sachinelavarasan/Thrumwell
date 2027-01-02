@@ -35,7 +35,7 @@ import {
 import { useAnalysis, useEstimateItem, useSaveAnalyzedMeal } from '@/features/analyze/queries';
 import { NutritionSummary } from '@/features/food/components';
 import {
-  dateLabel,
+  dateLabel, diaryOn,
   defaultMealFor,
   isMealType,
   MEAL_LABELS,
@@ -264,7 +264,7 @@ function ReviewEditor({
         onPress={() =>
           save.mutate(
             { analysisId, photoPath, items, mealType: meal, localDate: date },
-            { onSuccess: () => router.dismissTo('/food') },
+            { onSuccess: () => router.dismissTo(diaryOn(date)) },
           )
         }
         disabled={!canSave}

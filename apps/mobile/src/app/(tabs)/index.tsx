@@ -1,29 +1,29 @@
 import { calorieBalance } from '@thrumwell/nutrition-core';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ScreenContainer, ScreenHeader } from '@/components/layout/screen';
-import { AppText, ErrorState, LoadingState, OfflineBanner, Reveal, SectionHeader } from '@/components/ui';
-import { dateLabel, shiftDate, todayLocal } from '@/features/food/format';
-import { useDay, useDiaryWeek, useLoggingStreak, useTemplates } from '@/features/food/queries';
+import { ScreenContainer } from '@/components/layout/screen';
+import { AppText, BentoGrid, ErrorState, IconButton, LoadingState, OfflineBanner, Reveal, SectionHeader } from '@/components/ui';
+import { DayPicker } from '@/features/calendar/day-picker';
+import { diaryOn, todayLocal } from '@/features/food/format';
+import { useDay, useLoggingStreak, useTemplates } from '@/features/food/queries';
 import { useDayGoal } from '@/features/goals/day-targets';
 import { useProfile } from '@/features/profile/queries';
 import { useSettings } from '@/features/settings/use-settings';
 import {
-  Avatar,
-  CalorieCard,
+  CalorieHero,
   greeting,
+  MacrosCard,
   MealsSummary,
   QuickActions,
   StepsTile,
   StreakChip,
-  TileRow,
-  TodayWorkouts,
   UpNextCard,
   WaterTile,
-  WeekStrip,
   WeightTile,
+  WorkoutList,
+  WorkoutTile,
 } from '@/features/today/components';
 import {
   useActivityDay,
@@ -35,12 +35,9 @@ import {
   useWeightTrend,
 } from '@/features/today/queries';
 import { nextMealToLog, suggestMeals } from '@/features/today/suggestions';
-import { stripDates } from '@/features/today/week-strip';
 import { GLASS_ML } from '@/features/today/water';
 import { useWorkoutsOnDate } from '@/features/workouts/queries';
 import { Space } from '@/theme/tokens';
-
-const LONG_DATE: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
 
 export default function TodayScreen() {
   const today = todayLocal();
@@ -62,19 +59,10 @@ export default function TodayScreen() {
   const addWater = useAddWater();
   const removeWater = useRemoveLastWater();
 
-  // The last seven days; an older day brings up the seven-day stretch that holds it.
-  const weekDates = useMemo(() => stripDates(date, today), [date, today]);
-  const diaryWeek = useDiaryWeek(weekDates[0]!, weekDates[6]!);
-  const logged = useMemo(
-    () => new Set((diaryWeek.data ?? []).filter((d) => d.calories > 0).map((d) => d.localDate)),
-    [diaryWeek.data],
-  );
-
   const name = profile.data?.name.trim() ?? '';
-  const title = `${greeting(new Date().getHours())}${name ? `, ${name}` : ''}`;
-  const subtitle = isToday ? new Date().toLocaleDateString('en-GB', LONG_DATE) : dateLabel(date, today);
+  const hello = greeting(new Date().getHours());
 
-  const openDiary = () => router.navigate({ pathname: '/food', params: { date } });
+  const openDiary = () => router.navigate(diaryOn(date));
   const logWeight = () => router.push('/weight/log');
   const openWorkout = (id: string) => router.push({ pathname: '/workout/[workoutId]', params: { workoutId: id } });
 
@@ -106,45 +94,63 @@ export default function TodayScreen() {
       actions={[
         { label: 'Snap meal', icon: 'camera-outline', onPress: () => router.push({ pathname: '/analyze', params: mealParams }) },
         { label: 'Barcode', icon: 'barcode-scan', onPress: () => router.push({ pathname: '/analyze/barcode', params: mealParams }) },
-        { label: 'Search', icon: 'magnify', onPress: () => router.push({ pathname: '/food/add', params: { date } }) },
+        { label: 'Quick add', icon: 'plus', onPress: () => router.push({ pathname: '/food/add', params: mealParams }) },
         { label: 'Weigh in', icon: 'scale-bathroom', onPress: logWeight },
       ]}
     />
   );
 
+  // Not tied to the day on screen, so it is still there when that day can't be read.
+  const weightTile =
+    latest.data === undefined || trend.data === undefined || !settings.data ? (
+      <LoadingState />
+    ) : (
+      <WeightTile
+        latest={latest.data}
+        trend={trend.data}
+        series={series.data ?? []}
+        unit={settings.data.weightUnit}
+        isToday={isToday}
+        onLog={logWeight}
+      />
+    );
+  const dayWorkouts = workouts.data ?? [];
+
   return (
     <ScreenContainer>
       <View style={styles.header}>
-        <ScreenHeader
-          subtitle={subtitle}
-          title={title}
-          right={<Avatar name={name} onPress={() => router.navigate('/profile')} />}
-        />
-        {streak.data ? <StreakChip streak={streak.data} /> : null}
+        <View style={styles.headerRow}>
+          <View style={styles.hello} accessible accessibilityRole="header" accessibilityLabel={name ? `${hello}, ${name}` : hello}>
+            {name ? <AppText variant="body">{hello},</AppText> : null}
+            <AppText variant="h1" numberOfLines={1}>
+              {name || hello}
+            </AppText>
+          </View>
+          <IconButton icon="bell-outline" label="Reminders" onPress={() => router.push('/settings/reminders')} />
+        </View>
       </View>
       <OfflineBanner />
-      <WeekStrip
-        dates={weekDates}
-        selected={date}
-        today={today}
-        logged={logged}
-        onSelect={setDate}
-        onPrevious={() => setDate((d) => shiftDate(d, -1))}
-        onNext={() => setDate((d) => (d < today ? shiftDate(d, 1) : d))}
-      />
+      <DayPicker date={date} today={today} onChange={setDate} trailing={streak.data ? <StreakChip streak={streak.data} /> : null} />
 
       {day.isError || activity.isError ? (
         <>
           <ErrorState title="Couldn't load this day" message="Your data is safe on this device. Try again." />
           {quickActions}
+          {weightTile}
         </>
       ) : !ready || !balance ? (
         <LoadingState />
       ) : (
         <>
           <Reveal index={0}>
-            <CalorieCard balance={balance} dayKind={goal.kind} totals={day.data!.totals} goal={goal.data ?? null} />
+            <CalorieHero balance={balance} dayKind={goal.kind} unknownTarget={goal.unknown} />
           </Reveal>
+
+          {goal.data ? (
+            <Reveal index={1}>
+              <MacrosCard totals={day.data!.totals} goal={goal.data} />
+            </Reveal>
+          ) : null}
 
           <Reveal index={1}>{quickActions}</Reveal>
 
@@ -162,7 +168,7 @@ export default function TodayScreen() {
           ) : null}
 
           <Reveal index={3}>
-            <SectionHeader title="Meals" actionLabel="Open diary" onAction={openDiary} />
+            <SectionHeader title={isToday ? "Today's meals" : 'Meals'} actionLabel="Open diary" onAction={openDiary} />
             <MealsSummary
               day={day.data!}
               onOpen={openDiary}
@@ -170,63 +176,49 @@ export default function TodayScreen() {
             />
           </Reveal>
 
-          {water.data !== undefined && settings.data ? (
-            <Reveal index={4}>
-              <TileRow>
+          <Reveal index={4}>
+            <BentoGrid>
+              {water.data !== undefined && settings.data ? (
                 <WaterTile
                   totalMl={water.data}
                   goalMl={settings.data.dailyWaterGoalMl}
                   onAdd={() => addWater.mutate({ localDate: date, amountMl: GLASS_ML })}
                   onRemove={() => removeWater.mutate(date)}
-                  onSetGoal={() => router.push('/settings/goals')}
+                  onSetGoal={() => router.push('/settings/daily-goals')}
                 />
+              ) : null}
+              {settings.data ? (
                 <StepsTile
                   steps={activity.data!.steps}
                   goal={settings.data.dailyStepsGoal}
                   onPress={() => router.navigate('/activity')}
                 />
-              </TileRow>
+              ) : null}
+              {weightTile}
+              {workouts.data && dayWorkouts.length < 2 ? (
+                <WorkoutTile workout={dayWorkouts[0] ?? null} activeKcal={activity.data!.activeKcal} onOpen={openWorkout} />
+              ) : null}
+            </BentoGrid>
+          </Reveal>
+
+          {dayWorkouts.length > 1 ? (
+            <Reveal index={5}>
+              <SectionHeader
+                title={isToday ? "Today's workouts" : 'Workouts'}
+                actionLabel="Activity"
+                onAction={() => router.navigate('/activity')}
+              />
+              <WorkoutList workouts={dayWorkouts} onOpen={openWorkout} />
             </Reveal>
           ) : null}
-
-          <Reveal index={5}>
-            <SectionHeader
-              title={isToday ? "Today's workouts" : 'Workouts'}
-              actionLabel="Activity"
-              onAction={() => router.navigate('/activity')}
-            />
-            {workouts.data ? (
-              <TodayWorkouts workouts={workouts.data} activeKcal={activity.data!.activeKcal} onOpen={openWorkout} />
-            ) : (
-              <LoadingState />
-            )}
-          </Reveal>
         </>
       )}
-
-      <Reveal index={6}>
-        <SectionHeader title="Weight trend" />
-        {latest.data === undefined || trend.data === undefined || !settings.data ? (
-          <LoadingState />
-        ) : (
-          <WeightTile
-            latest={latest.data}
-            trend={trend.data}
-            series={series.data ?? []}
-            unit={settings.data.weightUnit}
-            onLog={logWeight}
-          />
-        )}
-      </Reveal>
-      {!isToday ? (
-        <AppText variant="caption" align="center">
-          Weight shows your latest weigh-in, whatever day is selected.
-        </AppText>
-      ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: Space.sm },
+  header: { gap: Space.sm, paddingTop: Space.md },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  hello: { flex: 1 },
 });

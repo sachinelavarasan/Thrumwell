@@ -16,3 +16,4 @@ export * from './body.js';
 export * from './reports.js';
 export * from './day-targets.js';
 export * from './insights.js';
+export * from './progression.js';

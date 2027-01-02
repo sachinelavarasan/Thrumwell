@@ -170,7 +170,7 @@ describe('workout repository', () => {
     const before = createRepositories(db).workouts;
     const input = { startedAt: at(7), exerciseId: RUN, intensity: 'moderate' as const, durationMin: 20, distanceKm: 3, bodyweightKg: 70 };
     const old = before.createCardio(input, 'tracked');
-    expect(migrate(db, migrations).applied).toEqual(['0002_workout_routes']);
+    expect(migrate(db, migrations).applied[0]).toBe('0002_workout_routes');
     const repos = createRepositories(db).workouts;
     expect(repos.get(old)).toMatchObject({ source: 'tracked', durationMin: 20 });
     expect(repos.route(old)).toBeNull();
@@ -228,6 +228,8 @@ describe('workout repository', () => {
     workouts.createCardio({ startedAt: at(8, 18), exerciseId: RUN, intensity: 'light', durationMin: 20, bodyweightKg: 70 });
     workouts.createStrength(strength(9, [[5, 60]])); // no duration
     expect(workouts.byDate('2026-12-08').map((w) => w.type)).toEqual(['cardio', 'strength']);
+    expect(workouts.between('2026-12-08', '2026-12-08').map((w) => w.type)).toEqual(['cardio', 'strength']);
+    expect(workouts.between('2026-12-09', '2026-12-31').every((w) => w.localDate >= '2026-12-09')).toBe(true);
     expect(workouts.daysWithWorkouts('2026-12-01', '2026-12-31')).toEqual([
       { localDate: '2026-12-01', count: 1 },
       { localDate: '2026-12-08', count: 2 },

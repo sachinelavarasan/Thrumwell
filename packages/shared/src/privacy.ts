@@ -11,7 +11,7 @@ export interface PolicySection {
 
 export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; sections: PolicySection[] } = {
   title: 'Thrumwell Privacy Policy',
-  updated: '2026-12-11',
+  updated: '2027-01-02',
   intro: [
     'Thrumwell is a personal nutrition and fitness tracker that works offline. There is no account and no registration, and there are no ads or analytics trackers.',
   ],
@@ -27,6 +27,7 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
       title: 'AI photo analysis (optional)',
       paragraphs: [
         'Only when you tap "Analyze" on a meal photo, that photo (resized) and any note you typed are sent to the Thrumwell AI gateway, which forwards them to Google\'s Gemini API to identify the food and estimate nutrition. Asking for an AI estimate of a typed food works the same way, with only that name and portion sent.',
+        'To check that the request comes from the genuine app, Google Play on your phone gives the app a one-time Play Integrity token, which the gateway has Google verify. It tells the gateway whether the app and phone are genuine. It does not include your name, account or food data.',
         'The gateway does not store photos, notes or results, and keeps no record linking requests to you. Google processes the request under its Gemini API terms.',
       ],
     },
@@ -60,13 +61,13 @@ export const PRIVACY_POLICY: { title: string; updated: string; intro: string[]; 
     {
       title: 'Permissions',
       paragraphs: [
-        'Camera: to photograph meals and scan barcodes. Location and physical activity: for live walk and run tracking, as above. Notifications: for the reminders you turn on and the live tracking notification, scheduled on the phone. Health Connect: as above. Photos you pick come through the system photo picker, so Thrumwell does not ask for access to your storage.',
+        'Camera: to photograph meals and scan barcodes. Location and physical activity: for live walk and run tracking, as above. Notifications: for the reminders you turn on, the live tracking notification and the end of a rest between sets, scheduled on the phone. Alarms & reminders (optional): so those arrive on time. Health Connect: as above. Photos you pick come through the system photo picker, so Thrumwell does not ask for access to your storage.',
       ],
     },
     {
       title: 'Logs',
       paragraphs: [
-        'The gateway records request metadata only (time, route, status code, duration) for reliability. It never logs photos, notes, food names or results. The app does not log your personal data.',
+        'The gateway records request metadata only (time, route, status code, duration, app version and whether the app was verified) for reliability. It never logs photos, notes, food names or results. The app does not log your personal data.',
       ],
     },
   ],

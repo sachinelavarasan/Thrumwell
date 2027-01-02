@@ -1,20 +1,19 @@
-import { MEASUREMENT_SITES, type BodyMeasurement, type HeightUnit, type WeightUnit } from '@thrumwell/db';
+import { MEASUREMENT_SITES, type BodyMeasurement, type WeightUnit } from '@thrumwell/db';
 import { weightFromKg, type DayData, type Insight, type InsightKind } from '@thrumwell/nutrition-core';
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, GrowBar, Icon, ListRow, ProgressBar, SectionHeader, Surface, type IconName } from '@/components/ui';
+import { AppText, GrowBar, IconBadge, ProgressBar, SectionHeader, Shelf, Surface, Tile, type IconName } from '@/components/ui';
 import { useTheme } from '@/theme/theme-provider';
-import { Radius, Space, type ColorToken } from '@/theme/tokens';
+import { Space, type ColorToken } from '@/theme/tokens';
 
-import { formatLength, formatLengthChange, MEASUREMENT_LABELS, percent, shortDate, weekday } from './format';
+import { percent, weekday } from './format';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 // ───────────────────────────── goal ─────────────────────────────
 
 /** Distance covered toward the target weight, from the trend rather than one reading. */
-export function GoalCard({
+export function GoalProgress({
   startKg,
   currentKg,
   targetKg,
@@ -28,18 +27,15 @@ export function GoalCard({
   progress: number;
   unit: WeightUnit;
 }) {
-  const { colors } = useTheme();
   const losing = targetKg < startKg;
   const show = (kg: number) => weightFromKg(kg, unit);
   const done = losing ? startKg - currentKg : currentKg - startKg;
   const left = losing ? currentKg - targetKg : targetKg - currentKg;
   const reached = progress >= 1;
   return (
-    <Surface style={styles.card}>
+    <View style={styles.card}>
       <View style={styles.row}>
-        <View style={[styles.badge, { backgroundColor: colors.goldMuted }]}>
-          <Icon name="flag-outline" color="gold" />
-        </View>
+        <IconBadge icon="flag-outline" tone="gold" />
         <View style={styles.flex}>
           <AppText variant="bodyStrong" numeric>
             {reached
@@ -67,7 +63,7 @@ export function GoalCard({
           </AppText>
         </View>
       </View>
-    </Surface>
+    </View>
   );
 }
 
@@ -90,8 +86,8 @@ export function InsightCard({ insight, proteinTargetG }: { insight: Insight; pro
     { label: t.b, ...insight.b, showDays: comparesDays },
   ];
   return (
-    <Surface style={styles.card}>
-      <AppText variant="h2">{t.title}</AppText>
+    <Surface muted style={styles.card}>
+      <AppText variant="h3">{t.title}</AppText>
       {sides.map((s) => (
         <View key={s.label} style={styles.tight}>
           <View style={styles.between}>
@@ -145,7 +141,7 @@ export function WeekTargetChart({
         const isToday = d.localDate === today;
         return (
           <View key={d.localDate} style={styles.weekDay}>
-            <AppText variant="caption" color={isToday ? 'text' : 'textSecondary'} numeric numberOfLines={1} style={styles.weekValue}>
+            <AppText variant="caption" color={isToday ? 'text' : 'textSecondary'} numeric numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.weekValue}>
               {d.calories > 0 ? fmt(d.calories) : ' '}
             </AppText>
             <View style={styles.plot}>
@@ -174,7 +170,8 @@ export function WeekTargetChart({
 
 /**
  * "15 kcal a day under target" over finished, logged days. Today is left out:
- * a half-eaten day would always look under. Null when no such day exists.
+ * a half-eaten day would always look under, and so are days without a known
+ * target when others have one. Null when no finished day exists.
  */
 export function averageVsTarget(
   days: readonly DayData[],
@@ -183,12 +180,14 @@ export function averageVsTarget(
 ): { average: number; days: number; text: string } | null {
   const done = days.filter((d) => d.localDate < today && d.calories > 0);
   if (done.length === 0) return null;
-  const mean = (f: (d: DayData) => number) => Math.round(done.reduce((n, d) => n + f(d), 0) / done.length);
+  const known = done.filter((d) => targetFor(d.localDate) > 0);
+  const rated = known.length > 0 ? known : done;
+  const mean = (f: (d: DayData) => number) => Math.round(rated.reduce((n, d) => n + f(d), 0) / rated.length);
   const average = mean((d) => d.calories);
   const target = mean((d) => targetFor(d.localDate));
   const delta = average - target;
   const text = target <= 0 ? '' : delta === 0 ? 'Right on target' : `${fmt(Math.abs(delta))} kcal ${delta < 0 ? 'under' : 'over'} target on average`;
-  return { average, days: done.length, text };
+  return { average, days: rated.length, text };
 }
 
 // ───────────────────────────── measurements ─────────────────────────────
@@ -200,6 +199,10 @@ export interface SiteChange {
   changeCm: number | null;
 }
 
+/** Values of one site, oldest first. `rows` newest first. */
+export const siteHistory = (rows: readonly BodyMeasurement[], site: SiteChange['site']) =>
+  rows.flatMap((m) => (m[site] == null ? [] : [{ localDate: m.localDate, cm: m[site] }])).reverse();
+
 /** Latest value per site with its change since the first one. `rows` newest first. */
 export function measurementChanges(rows: readonly BodyMeasurement[]): SiteChange[] {
   return MEASUREMENT_SITES.flatMap((site) => {
@@ -208,44 +211,6 @@ export function measurementChanges(rows: readonly BodyMeasurement[]): SiteChange
     const latestCm = values[0]!;
     return [{ site, latestCm, changeCm: values.length > 1 ? latestCm - values[values.length - 1]! : null }];
   });
-}
-
-export function MeasurementsSection({ rows, unit }: { rows: readonly BodyMeasurement[]; unit: HeightUnit }) {
-  const changes = measurementChanges(rows);
-  const last = rows[0];
-  return (
-    <View>
-      <SectionHeader title="Measurements" actionLabel="Log measurements" onAction={() => router.push('/measurements/log')} />
-      {changes.length === 0 || !last ? (
-        <AppText variant="bodySecondary">Track waist, hip, chest, arm and thigh — useful when the scale is slow.</AppText>
-      ) : (
-        <View style={styles.caption}>
-          <Surface padded={false}>
-            {changes.map((c) => (
-              <ListRow
-                key={c.site}
-                title={MEASUREMENT_LABELS[c.site]}
-                trailing={
-                  <View style={styles.measure}>
-                    <AppText variant="bodyStrong" numeric>
-                      {formatLength(c.latestCm, unit)}
-                    </AppText>
-                    <AppText variant="bodySecondary" numeric style={styles.change}>
-                      {c.changeCm === null ? '—' : formatLengthChange(c.changeCm, unit)}
-                    </AppText>
-                  </View>
-                }
-              />
-            ))}
-            <ListRow title="All measurements" onPress={() => router.push('/measurements')} last />
-          </Surface>
-          <AppText variant="caption">
-            Last measured {shortDate(last.localDate)}.{changes.some((c) => c.changeCm !== null) ? ' Changes are since your first measurement of each.' : ''}
-          </AppText>
-        </View>
-      )}
-    </View>
-  );
 }
 
 // ───────────────────────────── milestones ─────────────────────────────
@@ -258,24 +223,15 @@ export interface Milestone {
 
 /** Things the user has actually done; hidden until there is one. */
 export function Milestones({ items }: { items: readonly Milestone[] }) {
-  const { colors } = useTheme();
   if (items.length === 0) return null;
   return (
     <View>
       <SectionHeader title="Milestones" />
-      <View style={styles.milestones}>
+      <Shelf>
         {items.map((m) => (
-          <View key={m.label} style={styles.milestone} accessible accessibilityLabel={`${m.label}: ${m.value}`}>
-            <View style={[styles.badge, { backgroundColor: colors.goldMuted }]}>
-              <Icon name={m.icon} color="gold" />
-            </View>
-            <AppText variant="bodyStrong" numeric>
-              {m.value}
-            </AppText>
-            <AppText variant="caption">{m.label}</AppText>
-          </View>
+          <Tile key={m.label} icon={m.icon} tone="gold" value={m.value} label={m.label} />
         ))}
-      </View>
+      </Shelf>
     </View>
   );
 }
@@ -286,16 +242,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Space.sm },
   tight: { gap: Space.sm },
-  caption: { gap: Space.md },
-  badge: { width: 44, height: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row' },
   weekDay: { flex: 1, alignItems: 'center', gap: Space.xs },
   weekValue: { fontSize: 11 },
   plot: { height: PLOT, width: '100%', alignItems: 'center', justifyContent: 'flex-end' },
   weekBar: { width: 24, borderRadius: Space.xs + 2 },
   mark: { position: 'absolute', width: 34, height: 2, borderRadius: 1 },
-  measure: { flexDirection: 'row', alignItems: 'baseline' },
-  change: { width: 88, textAlign: 'right' },
-  milestones: { flexDirection: 'row', gap: Space.md },
-  milestone: { flex: 1, gap: Space.xs },
 });

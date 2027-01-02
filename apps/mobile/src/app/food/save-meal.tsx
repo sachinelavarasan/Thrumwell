@@ -50,7 +50,7 @@ export default function SaveMealScreen() {
             ))}
           </Surface>
           <AppText variant="caption">
-            Log it again later in one tap from Add food → Saved meals. You can change the servings each time.
+            Log it again later in one tap from Food → Meals. You can change the servings each time.
           </AppText>
           {save.isError ? <ErrorState title="Couldn't save this meal" message="Try again." /> : null}
           <Button

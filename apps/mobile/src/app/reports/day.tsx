@@ -3,10 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, DateSelector, ErrorState, LoadingState, Surface } from '@/components/ui';
-import { dateLabel, shiftDate, todayLocal } from '@/features/food/format';
-import { useDayGoal } from '@/features/goals/day-targets';
-import { Card, MacroSplit, NutritionAverages, Stats, targetsOf } from '@/features/progress/components';
+import { AppText, Button, ErrorState, LoadingState, StatRow } from '@/components/ui';
+import { DateSelector } from '@/features/calendar/date-selector';
+import { diaryOn, todayLocal } from '@/features/food/format';
+import { UNKNOWN_TARGET, useDayGoal } from '@/features/goals/day-targets';
+import { Card, MacroSplit, NutritionAverages, targetsOf } from '@/features/progress/components';
 import { useReportDays } from '@/features/progress/queries';
 import { WorkoutList } from '@/features/workouts/components';
 import { useWorkoutsOnDate } from '@/features/workouts/queries';
@@ -29,19 +30,14 @@ export default function DailyReportScreen() {
   return (
     <ScreenContainer>
       <StackHeader title="Daily report" />
-      <DateSelector
-        label={dateLabel(date, today)}
-        onPrevious={() => setDate((x) => shiftDate(x, -1))}
-        onNext={() => setDate((x) => shiftDate(x, 1))}
-        canGoNext={date < today}
-      />
+      <DateSelector value={date} onChange={setDate} showLogged />
       {days.isError || workouts.isError ? (
         <ErrorState title="Couldn't build this report" />
       ) : !d || goal.data === undefined || !workouts.data ? (
         <LoadingState />
       ) : (
         <>
-          <Stats
+          <StatRow
             items={[
               { label: 'Eaten', value: fmt(d.calories), icon: 'silverware-fork-knife', color: 'calories' },
               { label: 'Burned (est.)', value: fmt(d.burnedKcal), icon: 'fire', color: 'activity' },
@@ -52,6 +48,7 @@ export default function DailyReportScreen() {
 
           <Card title="Nutrition">
             <NutritionAverages average={d} targets={targets} />
+            {goal.unknown ? <AppText variant="caption">{UNKNOWN_TARGET}</AppText> : null}
             <MacroSplit split={macroSplit(d)} />
             <AppText variant="caption">{d.meals === 0 ? 'No meals logged.' : `${d.meals} of 4 meals logged.`}</AppText>
           </Card>
@@ -67,14 +64,13 @@ export default function DailyReportScreen() {
             )}
           </Card>
 
-          <Surface muted>
-            <Button
-              label="Open diary"
-              icon="book-open-outline"
-              variant="secondary"
-              onPress={() => router.navigate({ pathname: '/food', params: { date } })}
-            />
-          </Surface>
+          <Button
+            label="Open diary"
+            icon="book-open-outline"
+            variant="secondary"
+            onPress={() => router.navigate(diaryOn(date))}
+            fullWidth
+          />
         </>
       )}
     </ScreenContainer>

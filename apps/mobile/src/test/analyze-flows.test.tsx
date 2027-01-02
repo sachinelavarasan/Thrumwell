@@ -146,7 +146,7 @@ describe('photo analysis', () => {
     const { Wrapper } = createWrapper(onboardedDb({ gateway: false }));
     renderRouter(routes, { initialUrl: '/analyze', wrapper: Wrapper });
     fireEvent.press(await screen.findByRole('button', { name: 'Gallery' }));
-    expect(await screen.findByText("AI analysis isn't set up")).toBeTruthy();
+    expect(await screen.findByText("Photo analysis isn't set up")).toBeTruthy();
   });
 
   it('shows gateway errors and records them', async () => {

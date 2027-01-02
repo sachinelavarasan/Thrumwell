@@ -8,6 +8,8 @@ import { initSentry } from './observability/sentry.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Play Integrity tokens are tied to a hash of the exact bytes received.
+    rawBody: true,
     logger: process.env.NODE_ENV === 'production' ? ['error', 'warn', 'log'] : ['error', 'warn', 'log', 'debug'],
   });
   const config = app.get(AppConfigService);

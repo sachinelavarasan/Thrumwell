@@ -1,16 +1,17 @@
-import { weekStartOf, type BodyweightEntry, type WeightUnit } from '@thrumwell/db';
+import { weekStartOf, type BodyweightEntry, type TargetSnapshot, type WeightUnit } from '@thrumwell/db';
 import { summarizePeriod, type DayData, type Targets } from '@thrumwell/nutrition-core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { BarChart } from '@/components/charts/charts';
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, DateSelector, ErrorState, ListRow, LoadingState, Surface } from '@/components/ui';
+import { AppText, ErrorState, ListRow, LoadingState, StatRow, Surface } from '@/components/ui';
+import { DateSelector } from '@/features/calendar/date-selector';
 import { shiftDate, todayLocal } from '@/features/food/format';
-import { calorieTargetFor } from '@/features/goals/day-targets';
-import { useGoal } from '@/features/profile/queries';
-import { ActivityStats, Card, MacroSplit, NutritionAverages, Stats, targetsOf } from '@/features/progress/components';
-import { formatChange, weekday, weekLabel } from '@/features/progress/format';
+import { periodTarget, targetNotes, useDayGoals } from '@/features/goals/day-targets';
+import { useTargetHistory } from '@/features/profile/queries';
+import { ActivityStats, Card, MacroSplit, NutritionAverages, targetsOf } from '@/features/progress/components';
+import { formatChange, shortDate, weekday } from '@/features/progress/format';
 import { useReportDays, useWeighIns } from '@/features/progress/queries';
 import { useSettings } from '@/features/settings/use-settings';
 
@@ -22,7 +23,6 @@ export default function WeeklyReportScreen() {
   const today = todayLocal();
   const settings = useSettings();
   const startsOn = settings.data?.weekStartsOn ?? 1;
-  const current = weekStartOf(today, startsOn);
   const [picked, setPicked] = useState(isDate(params.start) ? params.start : today);
   // Snap to the configured week start (also when the setting changes).
   const start = weekStartOf(picked, startsOn);
@@ -30,18 +30,14 @@ export default function WeeklyReportScreen() {
 
   const days = useReportDays(start, end);
   const weighIns = useWeighIns('', end);
-  const goal = useGoal();
-  const ready = days.data && weighIns.data && goal.data !== undefined && settings.data;
+  const goals = useDayGoals();
+  const history = useTargetHistory().data;
+  const ready = days.data && weighIns.data && goals !== undefined && history && settings.data;
 
   return (
     <ScreenContainer>
       <StackHeader title="Weekly report" />
-      <DateSelector
-        label={weekLabel(start)}
-        onPrevious={() => setPicked(shiftDate(start, -7))}
-        onNext={() => setPicked(shiftDate(start, 7))}
-        canGoNext={start < current}
-      />
+      <DateSelector unit="week" value={start} onChange={setPicked} />
       {days.isError || weighIns.isError ? (
         <ErrorState title="Couldn't build this report" />
       ) : !ready ? (
@@ -53,8 +49,8 @@ export default function WeeklyReportScreen() {
           today={today}
           days={days.data!}
           weighIns={weighIns.data!}
-          targets={targetsOf(goal.data)}
-          targetFor={calorieTargetFor(goal.data, settings.data)}
+          targetsFor={(d) => targetsOf(goals?.(d)?.goal)}
+          history={history}
           unit={settings.data!.weightUnit}
         />
       )}
@@ -68,8 +64,8 @@ function WeekBody({
   today,
   days,
   weighIns,
-  targets,
-  targetFor,
+  targetsFor,
+  history,
   unit,
 }: {
   start: string;
@@ -77,9 +73,9 @@ function WeekBody({
   today: string;
   days: DayData[];
   weighIns: BodyweightEntry[];
-  targets: Targets | null;
-  /** Set when workout and rest days have different targets. */
-  targetFor?: (localDate: string) => number;
+  /** Each day's own targets; null when not known. */
+  targetsFor: (localDate: string) => Targets | null;
+  history: readonly TargetSnapshot[];
   unit: WeightUnit;
 }) {
   const s = summarizePeriod({
@@ -87,14 +83,15 @@ function WeekBody({
     to: end,
     today,
     days,
-    targets,
-    calorieTargetFor: targetFor,
+    targetsFor,
     weighIns,
   });
   const shown = days.filter((d) => d.localDate <= today);
+  const target = periodTarget(days.map((d) => d.localDate), targetsFor);
+  const notes = targetNotes(history, s, shortDate);
   return (
     <>
-      <Stats
+      <StatRow
         items={[
           {
             label: 'Avg kcal / day',
@@ -110,7 +107,7 @@ function WeekBody({
           },
           {
             label: 'On target',
-            value: `${s.daysOnTarget}`,
+            value: s.daysLogged > 0 && s.daysWithTarget === 0 ? '—' : `${s.daysOnTarget}`,
             icon: 'target',
             color: 'positive',
           },
@@ -124,19 +121,25 @@ function WeekBody({
             value: d.localDate <= today ? d.calories : 0,
           }))}
           color="calories"
-          target={targets?.calories}
-          accessibilityLabel={`Calories by day: ${shown.map((d) => `${weekday(d.localDate)} ${d.calories}`).join(', ')}. Target ${targets?.calories ?? 'not set'}.`}
+          target={target?.kcal}
+          accessibilityLabel={`Calories by day: ${shown.map((d) => `${weekday(d.localDate)} ${d.calories}`).join(', ')}. Target ${target?.kcal ?? 'not known'}.`}
         />
         <AppText variant="caption">
-          Dashed line: your {targetFor ? 'average ' : ''}
-          {targets?.calories.toLocaleString('en-US')} kcal target. “On target” means within 10% of{' '}
-          {targetFor ? 'that day’s own workout or rest target' : 'it'}. Averages count only days you logged.
+          {target
+            ? `Dashed line: your ${target.varies ? 'average ' : ''}${target.kcal.toLocaleString('en-US')} kcal target. “On target” means within 10% of ${target.varies ? 'that day’s own target' : 'it'}. `
+            : ''}
+          Averages count only days you logged.
         </AppText>
+        {notes.map((n) => (
+          <AppText key={n} variant="caption">
+            {n}
+          </AppText>
+        ))}
       </Card>
 
       {s.average ? (
         <Card title="Average per logged day">
-          <NutritionAverages average={s.average} targets={targets} />
+          <NutritionAverages average={s.average} targets={s.averageTargets} />
           <MacroSplit split={s.macroSplit} />
         </Card>
       ) : (

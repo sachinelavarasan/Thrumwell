@@ -2,12 +2,12 @@ import type { CardioIntensity, ExerciseRecord, WorkoutDetail } from '@thrumwell/
 import { estimateCardioCalories, isCardioActivity, paceMinPerKm } from '@thrumwell/nutrition-core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import {
   AppText,
   Button,
-  DateSelector,
   ErrorState,
   InputField,
   ListRow,
@@ -15,12 +15,14 @@ import {
   SegmentedControl,
   Surface,
 } from '@/components/ui';
-import { dateLabel, eatenAtFor, shiftDate, todayLocal } from '@/features/food/format';
+import { DateSelector } from '@/features/calendar/date-selector';
+import { eatenAtFor, todayLocal } from '@/features/food/format';
 import { ExercisePicker } from '@/features/workouts/components';
 import { formatPace, INTENSITY_OPTIONS } from '@/features/workouts/format';
 import { useExercise, useSaveCardio, useWorkout } from '@/features/workouts/queries';
 import { useCurrentWeightKg } from '@/features/profile/queries';
 import { goBackOr } from '@/lib/navigation';
+import { Space } from '@/theme/tokens';
 
 const DEFAULT_ACTIVITY = 'ex:walking';
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -72,7 +74,6 @@ function CardioForm({
   defaultExercise: ExerciseRecord | null;
   initialDate: string;
 }) {
-  const today = todayLocal();
   const save = useSaveCardio();
   const block = existing?.blocks[0];
   const row = block?.sets[0];
@@ -137,12 +138,7 @@ function CardioForm({
 
   return (
     <>
-      <DateSelector
-        label={dateLabel(date, today)}
-        onPrevious={() => setDate((x) => shiftDate(x, -1))}
-        onNext={() => setDate((x) => shiftDate(x, 1))}
-        canGoNext={date < today}
-      />
+      <DateSelector value={date} onChange={setDate} />
       <Surface padded={false}>
         <ListRow
           icon="run"
@@ -159,8 +155,10 @@ function CardioForm({
         </AppText>
       ) : null}
 
-      <AppText variant="caption">Intensity</AppText>
-      <SegmentedControl value={intensity} options={INTENSITY_OPTIONS} onChange={setIntensity} accessibilityLabel="Intensity" />
+      <View style={styles.field}>
+        <AppText variant="caption">Intensity</AppText>
+        <SegmentedControl value={intensity} options={INTENSITY_OPTIONS} onChange={setIntensity} accessibilityLabel="Intensity" />
+      </View>
 
       <InputField
         label="Duration"
@@ -191,8 +189,8 @@ function CardioForm({
       <InputField label="Notes (optional)" value={notes} onChangeText={setNotes} maxLength={1000} multiline />
 
       <Surface muted>
-        <AppText variant="bodyStrong" accessibilityLabel={`Estimated ${kcal} kilocalories burned`}>
-          ≈ {kcal.toLocaleString('en-US')} kcal (estimate)
+        <AppText variant="bodyStrong" accessibilityLabel={kcal > 0 ? `Estimated ${kcal} kilocalories burned` : undefined}>
+          {kcal > 0 ? `≈ ${kcal.toLocaleString('en-US')} kcal (estimate)` : 'Enter a duration to see the estimated burn'}
         </AppText>
         <AppText variant="caption">
           MET-based, using {Math.round(bodyweightKg * 10) / 10} kg body weight. Not added to your food budget.
@@ -214,3 +212,5 @@ function CardioForm({
     </>
   );
 }
+
+const styles = StyleSheet.create({ field: { gap: Space.sm } });

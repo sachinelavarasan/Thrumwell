@@ -5,6 +5,7 @@ import { Space } from '@/theme/tokens';
 
 import { Button } from './button';
 import { Icon, type IconName } from './icon';
+import { IconBadge } from './icon-badge';
 import { AppText } from './text';
 
 export function EmptyState({
@@ -20,12 +21,9 @@ export function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
-  const { colors } = useTheme();
   return (
     <View style={styles.wrap}>
-      <View style={[styles.badge, { backgroundColor: colors.surfaceMuted }]}>
-        <Icon name={icon} size={28} color="textSecondary" />
-      </View>
+      <IconBadge icon={icon} size={56} />
       <AppText variant="h3" align="center">
         {title}
       </AppText>
@@ -75,6 +73,5 @@ export function LoadingState({ label = 'Loading' }: { label?: string }) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center', gap: Space.md, padding: Space.xxl },
-  badge: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   message: { maxWidth: 320 },
 });

@@ -81,13 +81,15 @@ describe('period summary', () => {
       day(3, { calories: 1900, proteinG: 110, carbsG: 210, fatG: 60, fiberG: 30, meals: 3 }),
       day(4, { calories: 3000, meals: 4 }), // after "today": ignored
     ];
-    const s = summarizePeriod({ from: date(0), to: date(6), today: date(3), days, targets });
+    const s = summarizePeriod({ from: date(0), to: date(6), today: date(3), days, targetsFor: () => targets });
     expect(s).toMatchObject({
       daysElapsed: 4,
       daysLogged: 3,
       loggingConsistency: 0.75,
       average: { calories: 1833, proteinG: 106.7, carbsG: 213.3, fatG: 56.7, fiberG: 25 },
       daysOnTarget: 2,
+      daysWithTarget: 3,
+      averageTargets: targets,
       totalCalories: 5500,
       totalBurnedKcal: 300,
       workouts: 1,
@@ -101,8 +103,8 @@ describe('period summary', () => {
   });
 
   it('handles an empty period', () => {
-    const s = summarizePeriod({ from: date(0), to: date(6), today: date(6), days: [0, 1, 2].map((i) => day(i)), targets: null });
-    expect(s).toMatchObject({ daysLogged: 0, average: null, macroSplit: null, daysOnTarget: 0 });
+    const s = summarizePeriod({ from: date(0), to: date(6), today: date(6), days: [0, 1, 2].map((i) => day(i)), targetsFor: () => null });
+    expect(s).toMatchObject({ daysLogged: 0, average: null, macroSplit: null, daysOnTarget: 0, daysWithTarget: 0, averageTargets: null });
   });
 
   it('on-target band and macro split', () => {

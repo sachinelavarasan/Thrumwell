@@ -24,6 +24,13 @@ export default function NewWorkoutScreen() {
           title="Cardio"
           subtitle="Walking, running, cycling, sports…"
           onPress={() => go('cardio')}
+        />
+        <ListRow
+          icon="clipboard-list-outline"
+          iconColor="activity"
+          title="Routines"
+          subtitle="Start a planned workout with a rest timer"
+          onPress={() => router.replace('/workout/routines')}
           last
         />
       </Surface>

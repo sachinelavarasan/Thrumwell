@@ -1,10 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
-import { bodyweightEntries, itemFromFood, seedExerciseId, seedFoodId, weekStartOf } from '@thrumwell/db';
+import { bodyweightEntries, itemFromFood, seedExerciseId, seedFoodId, targetHistory, weekStartOf } from '@thrumwell/db';
 import { bmi, suggestPlan, weightTrend } from '@thrumwell/nutrition-core';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import ProgressScreen from '@/app/(tabs)/progress';
-import MeasurementsScreen from '@/app/measurements/index';
 import LogMeasurementsScreen from '@/app/measurements/log';
 import DailyReportScreen from '@/app/reports/day';
 import MonthlyReportScreen from '@/app/reports/month';
@@ -21,7 +20,6 @@ const routes = {
   '(tabs)/progress': ProgressScreen,
   'weight/history': WeightHistoryScreen,
   'weight/log': LogWeightScreen,
-  'measurements/index': MeasurementsScreen,
   'measurements/log': LogMeasurementsScreen,
   'reports/day': DailyReportScreen,
   'reports/week': WeeklyReportScreen,
@@ -82,15 +80,25 @@ describe('Progress tab', () => {
     const { Wrapper } = createWrapper(h);
     renderRouter(routes, { initialUrl: '/progress', wrapper: Wrapper });
 
-    expect(await screen.findByLabelText(`Trend: ${last} kg`)).toBeTruthy();
-    expect(screen.getByLabelText(`Healthy range: BMI ${bmi(last, 180)}`)).toBeTruthy();
+    const summary = await screen.findByRole('button', { name: new RegExp(`^Trend weight ${last} kg, −.* kg in 30 days$`) });
     const progress = Math.round(((80 - last) / 6) * 100);
     expect(screen.getByLabelText(`Goal ${progress}% complete`)).toBeTruthy();
     expect(screen.getByLabelText('Days logged: 1/' + String(dayIndexInWeek() + 1))).toBeTruthy();
-    layoutCharts();
-    expect(screen.getByText(/Latest reading 77.6 kg/)).toBeTruthy();
 
-    fireEvent.press(screen.getByText('Weekly report'));
+    fireEvent.press(summary);
+    expect(await screen.findByLabelText(`Trend: ${last} kg`)).toBeTruthy();
+    expect(screen.getByLabelText(`Healthy range: BMI ${bmi(last, 180)}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Goal ${progress}% complete`)).toBeTruthy();
+    layoutCharts();
+    expect(screen.getByText(/dashed line is your 74 kg goal/)).toBeTruthy();
+    // The newest five readings, newest first.
+    expect(screen.getByText('77.6 kg')).toBeTruthy();
+    expect(screen.queryByText('79.4 kg')).toBeNull();
+    fireEvent.press(screen.getByRole('radio', { name: '7 days' }));
+    expect(await screen.findByText(/Only 1 weigh-in in the last 7 days/)).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('radio', { name: 'Overview' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Weekly report' }));
     expect(await screen.findByText(weekLabel(weekStartOf(today)))).toBeTruthy();
   });
 
@@ -118,14 +126,21 @@ describe('Progress tab', () => {
 
     expect(await screen.findByText('Protein is lower on rest days')).toBeTruthy();
     expect(screen.getByText('Rest days · 4 days')).toBeTruthy();
-    expect(screen.getByText('−3 cm')).toBeTruthy();
-    expect(screen.getByText('98 cm')).toBeTruthy();
     expect(await screen.findByLabelText('Longest run: 5.2 km')).toBeTruthy();
     expect(screen.getByLabelText('Workouts done: 4')).toBeTruthy();
     expect(screen.getByLabelText('Logged in a row: 8 days')).toBeTruthy();
 
-    fireEvent.press(screen.getByText('All measurements'));
-    expect(await screen.findByLabelText('Waist 84 cm, −3 cm')).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Measurements' }));
+    const waist = await screen.findByRole('button', { name: 'Waist 84 cm, −3 cm' });
+    expect(waist.props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByLabelText('Waist from 87 cm to 84 cm over 2 measurements')).toBeTruthy();
+    layoutCharts();
+    expect(screen.getByText('Waist 84 cm · Hip 98 cm')).toBeTruthy();
+
+    // One value is a fact, not a change.
+    fireEvent.press(screen.getByRole('button', { name: 'Hip 98 cm, Measured once' }));
+    expect(await screen.findByText(/Measure again to see a change/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Waist from/)).toBeNull();
   });
 
   it('is honest when empty', async () => {
@@ -139,12 +154,15 @@ describe('Progress tab', () => {
     h.db.delete(bodyweightEntries).run();
     const { Wrapper } = createWrapper(h);
     renderRouter(routes, { initialUrl: '/progress', wrapper: Wrapper });
-    expect(await screen.findByText('No weigh-ins yet. Log one to start your trend.')).toBeTruthy();
-    expect(screen.getByText(/Track waist, hip/)).toBeTruthy();
+    expect(await screen.findByText('No weigh-ins yet')).toBeTruthy();
     expect(screen.queryByText('Milestones')).toBeNull();
     expect(screen.queryByText('A pattern in your log')).toBeNull();
     expect(screen.queryByText(/target on average/)).toBeNull();
     layoutCharts();
+    fireEvent.press(screen.getByRole('radio', { name: 'Weight' }));
+    expect(await screen.findByText('No weigh-ins yet')).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Measurements' }));
+    expect(await screen.findByText(/Track waist, hip/)).toBeTruthy();
   });
 });
 
@@ -197,9 +215,9 @@ describe('measurements', () => {
     h.repositories.settings.set('heightUnit', 'in');
     h.repositories.body.saveMeasurement({ waistCm: 91.44, measuredAt: eatenAtFor(shiftDate(today, -30)) });
     const { Wrapper } = createWrapper(h);
-    renderRouter(routes, { initialUrl: '/measurements', wrapper: Wrapper });
+    renderRouter(routes, { initialUrl: '/progress?tab=measurements', wrapper: Wrapper });
 
-    fireEvent.press(await screen.findByRole('button', { name: 'Log measurements' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Measure' }));
     fireEvent.changeText(await screen.findByLabelText('Waist'), '35');
     fireEvent.changeText(screen.getByLabelText('Hip'), '2');
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
@@ -207,7 +225,9 @@ describe('measurements', () => {
     fireEvent.changeText(screen.getByLabelText('Hip'), '');
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByLabelText('Waist 35 in, −1 in')).toBeTruthy();
+    // The test router keeps no stack, so going back opens the tab afresh.
+    fireEvent.press(await screen.findByRole('radio', { name: 'Measurements' }));
+    expect(await screen.findByRole('button', { name: 'Waist 35 in, −1 in' })).toBeTruthy();
     expect(h.repositories.body.latestMeasurement()!.waistCm).toBe(88.9);
   });
 
@@ -234,10 +254,33 @@ describe('reports', () => {
     expect(screen.getByText(/this week \(1 weigh-in\)/)).toBeTruthy();
     layoutCharts();
 
-    fireEvent.press(screen.getByRole('button', { name: 'Previous day' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText(weekLabel(shiftDate(weekStartOf(today), -7)))).toBeTruthy();
     expect(await screen.findByLabelText('Days logged: 1/7')).toBeTruthy();
     expect(screen.getByText('No weigh-ins this week.')).toBeTruthy();
+  });
+
+  it('weekly: judges earlier days by the target they had, not by a new one', async () => {
+    const h = onboardedDb();
+    const goal = h.repositories.profile.getGoal()!;
+    const past = shiftDate(weekStartOf(today), -3);
+    const kcal = eat(h, past, 'dosa-masala', 4).calories;
+    h.db.update(targetHistory).set({ calorieTarget: kcal }).run(); // on target back then
+    h.repositories.profile.saveGoal({ ...goal, calorieTarget: kcal * 2 });
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: `/reports/week?start=${past}`, wrapper: Wrapper });
+    expect(await screen.findByLabelText('On target: 1')).toBeTruthy();
+  });
+
+  it('weekly: says when targets were not recorded yet', async () => {
+    const h = onboardedDb();
+    const past = shiftDate(weekStartOf(today), -3);
+    eat(h, past);
+    h.db.update(targetHistory).set({ localDate: today }).run();
+    const { Wrapper } = createWrapper(h);
+    renderRouter(routes, { initialUrl: `/reports/week?start=${past}`, wrapper: Wrapper });
+    expect(await screen.findByLabelText('On target: —')).toBeTruthy();
+    expect(screen.getByText(/1 earlier logged day isn’t compared/)).toBeTruthy();
   });
 
   it('weekly: honours a Sunday week start', async () => {
@@ -286,7 +329,7 @@ describe('reports', () => {
 
     expect(await screen.findByText('Bench press (barbell)')).toBeTruthy();
     expect(screen.getByLabelText('Personal record: Heaviest')).toBeTruthy();
-    expect(screen.getByText(/Goal \d+% complete: 80 kg → 74 kg/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Goal \d+% complete$/)).toBeTruthy();
     layoutCharts();
     fireEvent.press(screen.getByText('Bench press (barbell)'));
     expect(await screen.findByText('5 reps × 70 kg')).toBeTruthy();

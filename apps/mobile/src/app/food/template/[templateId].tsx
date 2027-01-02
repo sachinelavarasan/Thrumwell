@@ -20,7 +20,7 @@ import {
 } from '@/components/ui';
 import { NutritionSummary } from '@/features/food/components';
 import {
-  dateLabel,
+  dateLabel, diaryOn,
   defaultMealFor,
   formatKcal,
   formatQuantity,
@@ -78,7 +78,7 @@ function TemplateDetail({ template, initialMeal, date }: { template: MealTemplat
         right={
           <IconButton
             icon={template.isFavorite ? 'star' : 'star-outline'}
-            color={template.isFavorite ? 'warning' : 'text'}
+            color={template.isFavorite ? 'gold' : 'text'}
             label={template.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
             onPress={() => favorite.mutate({ id: template.id, favorite: !template.isFavorite })}
           />
@@ -110,7 +110,7 @@ function TemplateDetail({ template, initialMeal, date }: { template: MealTemplat
         onPress={() =>
           log.mutate(
             { id: template.id, servings, mealType: meal, localDate: date },
-            { onSuccess: () => router.dismissTo('/food') },
+            { onSuccess: () => router.dismissTo(diaryOn(date)) },
           )
         }
         loading={log.isPending}

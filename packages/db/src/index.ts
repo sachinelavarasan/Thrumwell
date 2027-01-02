@@ -7,6 +7,7 @@ export * from './ids.js';
 export * from './dates.js';
 export * from './repositories/index.js';
 export * from './seed/seed.js';
+export * from './seed/routines.js';
 export * from './backup.js';
 export * from './csv.js';
 export * from './route.js';

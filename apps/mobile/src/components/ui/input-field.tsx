@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useTheme } from '@/theme/theme-provider';
@@ -15,22 +15,32 @@ export interface InputFieldProps extends TextInputProps {
 }
 
 export const InputField = forwardRef<TextInput, InputFieldProps>(function InputField(
-  { label, error, hint, suffix, style, ...rest },
+  { label, error, hint, suffix, style, onFocus, onBlur, ...rest },
   ref,
 ) {
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
+  const edge = error ? colors.negative : focused ? colors.accent : colors.borderStrong;
   return (
     <View style={styles.wrap}>
       <AppText variant="caption" color="textSecondary">
         {label}
       </AppText>
-      <View style={[styles.field, { backgroundColor: colors.surface, borderColor: error ? colors.negative : colors.border }]}>
+      <View style={[styles.field, { backgroundColor: colors.surface, borderColor: edge }]}>
         <TextInput
           ref={ref}
           accessibilityLabel={label}
           placeholderTextColor={colors.textTertiary}
           selectionColor={colors.accent}
           style={[styles.input, { color: colors.text }, style]}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           {...rest}
         />
         {suffix ? <AppText variant="bodySecondary">{suffix}</AppText> : null}

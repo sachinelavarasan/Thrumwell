@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { bodyweightEntries } from '@thrumwell/db';
+import { bodyweightEntries, targetHistory } from '@thrumwell/db';
 import { dayTypeTargets, suggestPlan } from '@thrumwell/nutrition-core';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Text } from 'react-native';
@@ -165,17 +165,16 @@ describe('editing goal & targets', () => {
 });
 
 describe('profile tab', () => {
-  it('shows your details and targets, with no theme picker (dark only)', async () => {
+  it('shows your details and targets, with no theme picker', async () => {
     const handle = seedOnboarded();
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/profile', wrapper: Wrapper });
 
     expect(await screen.findByText('Ravi')).toBeTruthy();
-    expect(screen.getByText('Male · 30 years · 180 cm · 80 kg')).toBeTruthy();
+    expect(screen.getByText('Male · 30 years · 180 cm')).toBeTruthy();
     expect(screen.getByLabelText(`${fixturePlan().calorieTarget.toLocaleString()} kcal a day`)).toBeTruthy();
     expect(screen.getByLabelText(`Protein target: ${fixturePlan().proteinTargetG} g`)).toBeTruthy();
     expect(screen.queryByLabelText('Day type')).toBeNull();
-
     expect(screen.queryByLabelText('Theme')).toBeNull();
   });
 
@@ -195,7 +194,7 @@ describe('profile tab', () => {
     await queryClient.invalidateQueries();
     expect(await screen.findByText('Backed up: Today')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Steps a day: 9,000' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reminders: 1 on' })).toBeTruthy();
+    expect(screen.getByText('1 on')).toBeTruthy();
   });
 
   it('places you between start and goal by the weight trend, not the last reading', async () => {
@@ -204,8 +203,9 @@ describe('profile tab', () => {
     const { Wrapper } = createWrapper(handle);
     renderRouter(routes, { initialUrl: '/profile', wrapper: Wrapper });
     // One lighter reading minutes later barely moves the trend.
-    expect(await screen.findByText('Male · 30 years · 180 cm · 77 kg')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Now 79\.9 kg/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Now 79\.9 kg/ })).toBeTruthy();
+    // The header doesn't add a second, different weight.
+    expect(screen.queryByText(/77 kg/)).toBeNull();
   });
 
   it('turns on workout-day targets and remembers the days', async () => {
@@ -239,6 +239,7 @@ describe('workout-day targets elsewhere', () => {
     const today = todayLocal();
     handle.repositories.settings.set('matchWorkoutDays', true);
     handle.repositories.settings.set('trainingDays', [weekdayOf(today)]);
+    handle.db.update(targetHistory).set({ localDate: shiftDate(today, -7) }).run();
     const { Wrapper } = createWrapper(handle);
     renderRouter({ '(tabs)/index': TodayTab, '(tabs)/food': FoodTab }, { initialUrl: url, wrapper: Wrapper });
 
@@ -248,7 +249,7 @@ describe('workout-day targets elsewhere', () => {
     if (url === '/') expect(screen.getByText('Workout day target')).toBeTruthy();
 
     expect(weekdayOf(shiftDate(today, -1))).not.toBe(weekdayOf(today));
-    fireEvent.press(screen.getByRole('button', { name: 'Previous day' }));
+    fireEvent.press(screen.getByRole('button', { name: /^Yesterday, / }));
     expect(await screen.findByLabelText(eaten(types.rest.calorieTarget))).toBeTruthy();
     if (url === '/') expect(screen.getByText('Rest day target')).toBeTruthy();
   });

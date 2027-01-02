@@ -1,13 +1,13 @@
 // Background GPS task for live tracking: must be defined at module top level.
 import '@/features/tracking/task';
-import { DarkTheme, Stack, ThemeProvider as NavThemeProvider, router } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
+import { DefaultTheme, Stack, ThemeProvider as NavThemeProvider, router } from 'expo-router';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AccountPicker } from '@/components/layout/account-picker';
 import { AppErrorScreen } from '@/components/layout/app-error';
+import { appReady, holdSplash, Launch } from '@/components/layout/launch';
 import { LockScreen } from '@/components/layout/lock-screen';
 import { RECOVERED_NAME_PREFIX } from '@/database/profiles';
 import { ProfilesProvider, useProfiles } from '@/database/profiles-context';
@@ -24,7 +24,7 @@ import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 /** Screens for adding or recording something rise from below; going deeper slides in from the side. */
 const RISE = { animation: 'slide_from_bottom' } as const;
 
-void SplashScreen.preventAutoHideAsync();
+holdSplash();
 startConnectivityMonitor();
 
 function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSwitch: boolean; onRedirectHandled: () => void }) {
@@ -46,7 +46,7 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
 
   // Keep the splash up until we know which side of the gate to render.
   useEffect(() => {
-    if (resolved) void SplashScreen.hideAsync();
+    if (resolved) appReady();
   }, [resolved]);
 
   useEffect(() => {
@@ -64,7 +64,7 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
   }, [colors.background]);
 
   const navTheme = useMemo(() => {
-    const base = DarkTheme;
+    const base = DefaultTheme;
     return {
       ...base,
       colors: {
@@ -80,7 +80,6 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
 
   return (
     <NavThemeProvider value={navTheme}>
-      <StatusBar style="light" />
       {onboarded.data === true ? <AppTasks /> : null}
       {resolved ? (
         <LiveTrackingProvider>
@@ -90,6 +89,7 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="settings/profile" />
               <Stack.Screen name="settings/goals" />
+              <Stack.Screen name="settings/daily-goals" />
               <Stack.Screen name="settings/units" />
               <Stack.Screen name="food/add" options={RISE} />
               <Stack.Screen name="food/[foodId]" />
@@ -108,12 +108,12 @@ function ThemedApp({ redirectAfterSwitch, onRedirectHandled }: { redirectAfterSw
               <Stack.Screen name="track" options={RISE} />
               <Stack.Screen name="workout/strength" />
               <Stack.Screen name="workout/cardio" />
-              <Stack.Screen name="workout/history" />
+              <Stack.Screen name="workout/routines" />
+              <Stack.Screen name="workout/routine" />
               <Stack.Screen name="workout/[workoutId]" />
               <Stack.Screen name="exercise/index" />
               <Stack.Screen name="exercise/[exerciseId]" />
               <Stack.Screen name="weight/history" />
-              <Stack.Screen name="measurements/index" />
               <Stack.Screen name="measurements/log" options={RISE} />
               <Stack.Screen name="reports/day" />
               <Stack.Screen name="reports/week" />
@@ -190,8 +190,11 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <ProfilesProvider>
-      <ActiveProfileApp />
-    </ProfilesProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ProfilesProvider>
+        <ActiveProfileApp />
+      </ProfilesProvider>
+      <Launch />
+    </GestureHandlerRootView>
   );
 }

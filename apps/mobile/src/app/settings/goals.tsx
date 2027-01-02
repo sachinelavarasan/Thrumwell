@@ -8,10 +8,7 @@ import { StyleSheet } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
 import { AppText, Button, ErrorState, LoadingState, Surface } from '@/components/ui';
-import { ActiveEnergyGoalSection, DistanceGoalSection } from '@/features/goals/activity-goals';
 import { GoalFields } from '@/features/goals/goal-fields';
-import { StepsGoalSection } from '@/features/goals/steps-goal';
-import { WaterGoalSection } from '@/features/goals/water-goal';
 import { targetsSourceFor, targetsToInput } from '@/features/goals/targets';
 import { TargetsEditor } from '@/features/goals/targets-editor';
 import { useCurrentWeightKg, useGoal, useProfile, useSaveGoal } from '@/features/profile/queries';
@@ -126,27 +123,13 @@ export default function EditGoalScreen() {
     <ScreenContainer>
       <StackHeader title="Goal & targets" />
       {ready ? (
-        <>
-          <EditGoalForm
-            profile={profile.data!}
-            goal={goal.data!}
-            weightKg={weight.data!}
-            weightUnit={settings.data!.weightUnit}
-            matchWorkoutDays={settings.data!.matchWorkoutDays}
-          />
-          <Surface>
-            <StepsGoalSection />
-          </Surface>
-          <Surface>
-            <DistanceGoalSection />
-          </Surface>
-          <Surface>
-            <ActiveEnergyGoalSection />
-          </Surface>
-          <Surface>
-            <WaterGoalSection />
-          </Surface>
-        </>
+        <EditGoalForm
+          profile={profile.data!}
+          goal={goal.data!}
+          weightKg={weight.data!}
+          weightUnit={settings.data!.weightUnit}
+          matchWorkoutDays={settings.data!.matchWorkoutDays}
+        />
       ) : (
         <LoadingState />
       )}

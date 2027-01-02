@@ -42,3 +42,7 @@ npm-debug.log*
 # notes, specs and agent docs stay local; only READMEs are shared
 *.md
 !README.md
+
+# Google service-account keys: never commit
+thrumwell-*.json
+*service-account*.json

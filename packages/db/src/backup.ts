@@ -31,11 +31,15 @@ import {
   mealTemplates,
   profiles,
   reminders,
+  targetHistory,
   waterLogs,
   workoutRoutes,
+  workoutRoutines,
   workoutSets,
   workouts,
 } from './schema.js';
+import { LIVE_WORKOUT_KEY } from './repositories/routines.js';
+import { startTargetHistory } from './repositories/targets.js';
 
 export const BACKUP_FORMAT = 'thrumwell-backup';
 export const BACKUP_VERSION = 1;
@@ -53,12 +57,13 @@ interface TableSpec {
 }
 
 /** Device-only settings: never exported, never restored. */
-const DEVICE_SETTINGS = ['healthConnectEnabled', 'healthLastSyncAt', 'lastBackupAt'];
+const DEVICE_SETTINGS = ['healthConnectEnabled', 'healthLastSyncAt', 'lastBackupAt', 'alarmTipSeen'];
 
 /** Insert order respects foreign keys; deletes run in reverse. */
 const TABLES = {
   profiles: { table: profiles, key: 'id', identity: true },
   goals: { table: goals, key: 'id', identity: true },
+  target_history: { table: targetHistory, key: 'localDate', identity: true },
   app_settings: {
     table: appSettings,
     key: 'key',
@@ -74,6 +79,7 @@ const TABLES = {
   food_favorites: { table: foodFavorites, key: 'id' },
   meal_templates: { table: mealTemplates, key: 'id' },
   exercises: { table: exercises, key: 'id', owned: () => eq(exercises.isCustom, true) },
+  workout_routines: { table: workoutRoutines, key: 'id' },
   workouts: { table: workouts, key: 'id' },
   workout_sets: { table: workoutSets, key: 'id' },
   workout_routes: { table: workoutRoutes, key: 'workoutId' },
@@ -248,7 +254,7 @@ export function wipeUserData(db: Db): void {
     for (const name of [...BACKUP_TABLES].reverse()) deleteOwned(tx, name);
     // Device-only settings and the derived rollup go too.
     tx.delete(appSettings)
-      .where(sql`${appSettings.key} IN (${sql.join(DEVICE_SETTINGS.map((k) => sql`${k}`), sql`, `)})`)
+      .where(sql`${appSettings.key} IN (${sql.join([...DEVICE_SETTINGS, LIVE_WORKOUT_KEY].map((k) => sql`${k}`), sql`, `)})`)
       .run();
     tx.delete(dailySummaries).run();
   });
@@ -294,6 +300,7 @@ export function restoreBackup(db: Db, backup: Backup, mode: RestoreMode): Restor
       result.kept += t.kept;
       result.failed += t.failed;
     }
+    startTargetHistory(tx); // older backups have none
   });
   return result;
 }

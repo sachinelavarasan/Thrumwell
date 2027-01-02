@@ -1,12 +1,20 @@
 import type { AppSettings, SettingKey } from '@thrumwell/db';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { useRepositories } from '@/database/context';
+import { profileKeys } from '@/features/profile/queries';
 
 /** One `{ key, value }` pair, correlated per key. */
 export type SettingUpdate = { [K in SettingKey]: { key: K; value: AppSettings[K] } }[SettingKey];
 
 export const settingsKeys = { all: ['settings'] as const };
+
+/** Workout / rest day settings are part of the target history, so that is read again too. */
+const refreshSettings = (qc: QueryClient) =>
+  Promise.all([
+    qc.invalidateQueries({ queryKey: settingsKeys.all }),
+    qc.invalidateQueries({ queryKey: profileKeys.targetHistory }),
+  ]);
 
 /** All app settings (defaults applied), from SQLite. */
 export function useSettings() {
@@ -22,7 +30,7 @@ export function useUpdateSetting() {
       // Narrowing a correlated union through a generic call needs one cast.
       settings.set(update.key, update.value as never);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: settingsKeys.all }),
+    onSuccess: () => refreshSettings(qc),
   });
 }
 
@@ -36,7 +44,7 @@ export function useToggleTrainingDay() {
       const next = days.includes(day) ? days.filter((d) => d !== day) : [...days, day].sort((a, b) => a - b);
       settings.set('trainingDays', next);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: settingsKeys.all }),
+    onSuccess: () => refreshSettings(qc),
   });
 }
 

@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ScreenContainer, StackHeader } from '@/components/layout/screen';
-import { AppText, Button, ConfirmationDialog, DateSelector, ErrorState, InputField, LoadingState } from '@/components/ui';
-import { dateLabel, eatenAtFor, parsePositive, shiftDate, todayLocal } from '@/features/food/format';
+import { AppText, Button, ConfirmationDialog, ErrorState, InputField, LoadingState } from '@/components/ui';
+import { DateSelector } from '@/features/calendar/date-selector';
+import { eatenAtFor, parsePositive, todayLocal } from '@/features/food/format';
 import { useGoal } from '@/features/profile/queries';
 import { useDeleteWeight, useUpdateWeight, useWeighIn } from '@/features/progress/queries';
 import { useSettings } from '@/features/settings/use-settings';
@@ -85,12 +86,7 @@ function LogWeightForm({ unit, initial, existing }: { unit: WeightUnit; initial:
 
   return (
     <>
-      <DateSelector
-        label={dateLabel(date, today)}
-        onPrevious={() => setDate((d) => shiftDate(d, -1))}
-        onNext={() => setDate((d) => shiftDate(d, 1))}
-        canGoNext={date < today}
-      />
+      <DateSelector value={date} onChange={setDate} />
       <InputField
         label="Weight"
         value={text}
@@ -127,7 +123,7 @@ function LogWeightForm({ unit, initial, existing }: { unit: WeightUnit; initial:
             onCancel={() => setConfirming(false)}
             onConfirm={() => {
               setConfirming(false);
-              remove.mutate(existing.id, { onSuccess: () => goBackOr('/progress') });
+              remove.mutate(existing.id, { onSuccess: () => goBackOr('/progress?tab=weight') });
             }}
           />
         </>

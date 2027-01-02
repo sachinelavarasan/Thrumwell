@@ -8,6 +8,8 @@ import { REMINDER_KINDS } from '@thrumwell/db';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { isQuietRestNotification } from './rest-timer';
+
 const CHANNEL_ID = 'reminders';
 const DATA_TAG = 'thrumwell-reminder';
 
@@ -49,8 +51,12 @@ export function configureNotificationHandler(): void {
   Notifications.setNotificationHandler({
     handleNotification: async (n) => {
       // The live tracking counter refreshes every few seconds: never pop it up or make a sound.
-      const live = (n.request.content.data as { kind?: unknown } | null)?.kind === 'live-tracking';
-      return { shouldPlaySound: !live, shouldSetBadge: false, shouldShowBanner: !live, shouldShowList: true };
+      const data = n.request.content.data as { kind?: unknown } | null;
+      const live = data?.kind === 'live-tracking';
+      // The rest timer on screen already says so.
+      const resting = isQuietRestNotification(data);
+      const quiet = live || resting;
+      return { shouldPlaySound: !quiet, shouldSetBadge: false, shouldShowBanner: !quiet, shouldShowList: !resting };
     },
   });
 }
